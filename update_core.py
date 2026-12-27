@@ -15,7 +15,7 @@ import time
 import urllib.request
 import zipfile
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "HeiuNG"
 RELEASES = "https://github.com/heiung/dynamic-island/releases"

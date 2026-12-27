@@ -4,11 +4,11 @@
 [Setup]
 AppId={{40B932F2-264F-4A30-8861-7663CE7F8D3D}
 AppName=HeiuNG
-AppVersion=1.1.0
-AppVerName=HeiuNG 1.1
+AppVersion=1.1.1
+AppVerName=HeiuNG 1.1.1
 VersionInfoDescription=HeiuNG - Bốn mùa Hà Nội
 VersionInfoProductName=HeiuNG
-VersionInfoVersion=1.1.0.0
+VersionInfoVersion=1.1.1.0
 DefaultDirName={localappdata}\Programs\HeiuNG
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -44,7 +44,7 @@ SelectTasksLabel2=Cài ngoại tuyến cho tài khoản Windows hiện tại. Ch
 WizardInstalling=Đang cài đặt HeiuNG
 InstallingLabel=Đang sao chép ứng dụng và môi trường chạy. Vui lòng chờ.
 FinishedHeadingLabel=HeiuNG đã sẵn sàng
-FinishedLabel=HeiuNG sẽ mở sau khi bạn bấm Hoàn tất. Nếu góc trái Taskbar có thời tiết, hãy tắt Widgets trong cài đặt Taskbar. Bấm chuột phải trên biểu tượng HeiuNG để chọn vị trí.
+FinishedLabel=Chọn Mở HeiuNG ngay và bấm Hoàn tất. Bạn cũng có thể mở HeiuNG từ Start hoặc xem thư mục cài đặt bên dưới.
 ClickFinish=Bấm Hoàn tất để đóng trình cài đặt.
 [Tasks]
 Name: "autostart"; Description: "Tự mở khi đăng nhập Windows"; GroupDescription: "Khởi động"
@@ -64,8 +64,18 @@ Name: "{userstartup}\HeiuNG"; Filename: "{app}\HeiuNG.exe"; WorkingDir: "{app}";
 [Run]
 Filename: "{app}\HeiuNG.exe"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent; Description: "Mở HeiuNG ngay"
 Filename: "{app}\HeiuNG.exe"; WorkingDir: "{app}"; Flags: nowait; Check: WizardSilent
+Filename: "{win}\explorer.exe"; Parameters: """{app}"""; Flags: postinstall unchecked nowait skipifsilent; Description: "Mở thư mục cài đặt HeiuNG"
 Filename: "{win}\explorer.exe"; Parameters: """{app}\extension"""; Description: "Mở thư mục tiện ích phụ đề cho Chrome hoặc Cốc Cốc"; Flags: postinstall unchecked nowait skipifsilent
 [Code]
+procedure RequireInstalledFile(const Name: String);
+var
+  FullPath: String;
+begin
+  FullPath := ExpandConstant('{app}\') + Name;
+  if not FileExists(FullPath) then
+    RaiseException('Cài đặt chưa đầy đủ. Thiếu tệp ' + FullPath);
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := ExpandConstant('{param:CHECKONLY|0}') <> '1';
@@ -76,6 +86,11 @@ var
   Path: String;
 begin
   if CurStep = ssPostInstall then begin
+    RequireInstalledFile('HeiuNG.exe');
+    RequireInstalledFile('runtime\pythonw.exe');
+    RequireInstalledFile('island.py');
+    RequireInstalledFile('.deps\PySide6\plugins\platforms\qwindows.dll');
+    WizardForm.FinishedLabel.Caption := 'Đã cài tại ' + ExpandConstant('{app}') + '. Chọn Mở HeiuNG ngay và bấm Hoàn tất.';
     Path := ExpandConstant('{app}\preferences.ini');
     if WizardIsTaskSelected('clipboard') then
       SetIniString('General','history','true',Path)

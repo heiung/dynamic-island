@@ -13,6 +13,21 @@ import logging
 from logging.handlers import RotatingFileHandler
 from math import sin, exp
 from time import monotonic as now
+
+def startup_failure(kind, error, tb):
+    logging.error("HeiuNG startup failed", exc_info=(kind, error, tb))
+    if "--update-result" not in sys.argv:
+        ctypes.windll.user32.MessageBoxW(None,
+            f"HeiuNG chưa mở được.\n\n{kind.__name__}: {str(error)[:360]}\n\n"
+            f"Nhật ký: {ROOT / 'HeiuNG.log'}", "HeiuNG", 0x10)
+
+if __name__=="__main__":
+    sys.excepthook=startup_failure
+    logging.basicConfig(level=logging.WARNING,handlers=[RotatingFileHandler(
+        ROOT/"HeiuNG.log",maxBytes=128000,backupCount=1,encoding="utf8")])
+    logging.getLogger("startup").setLevel(logging.INFO)
+    logging.getLogger("startup").info("Loading HeiuNG")
+
 from PySide6.QtWidgets import QApplication,QWidget,QMenu,QSystemTrayIcon,QFileDialog,QMessageBox,QInputDialog
 from PySide6.QtCore import Qt,QTimer,QSettings,QUrl,QPoint
 from PySide6.QtGui import QIcon,QCursor,QDesktopServices,QImageReader
@@ -215,6 +230,10 @@ class Island(Surface):
         self.press=None
         self.moving=False
         self.dock_rect=None
+        self.last_layout=None
+        self.layout_watch=QTimer(self)
+        self.layout_watch.setInterval(1800)
+        self.layout_watch.timeout.connect(self.check_layout)
         self.mixer=None
         self.sleep=SleepTimer(self)
         self.lyrics=Lyrics(ROOT/"lyrics")
@@ -252,7 +271,21 @@ class Island(Surface):
         self.media.start()
         self.hub.start()
         self.dock.start()
+        self.layout_watch.start()
         self.timer.start(45)
+
+    def check_layout(self):
+        # Explorer can be late, unavailable or blocked in UI Automation.
+        if self.last_layout is None or now()-self.last_layout>4:
+            self.place(0,0,0)
+
+    def reveal(self):
+        if self.hub.panel and self.hub.panel.isVisible():
+            self.hub.panel.raise_()
+            self.hub.panel.activateWindow()
+            return
+        self.place(*(self.dock_rect or (0,0,0)))
+        self.hub.show()
 
     def apply_width(self):
         if getattr(self,"room",176)<56 or self.moving:
@@ -264,6 +297,7 @@ class Island(Surface):
 
     def place(self,top,height,start):
         self.dock_rect=(top,height,start)
+        self.last_layout=now()
         if self.seasonal:
             self.theme=((date.today().month-2)%12)//3
         if self.press is not None:
@@ -280,15 +314,23 @@ class Island(Surface):
                 self.show()
             on_top(self)
             return
-        dpr=QApplication.primaryScreen().devicePixelRatio()
+        screen=QApplication.primaryScreen()
+        dpr=screen.devicePixelRatio()
         self.room=int(start/dpr)-22
-        if self.room<56 or height<22 or fullscreen():
+        if fullscreen():
             self.hide()
             self.card.hide()
             return
         h=min(38,round(height/dpr)-8)
-        self.resize(min(334 if self.track.title or self.hub.event else 176,self.room),h)
-        self.move(11,round((top+height/2)/dpr-h/2))
+        if self.room<56 or h<24 or top<=0 or top/dpr>=screen.geometry().height():
+            # Temporary fallback, preserve the user's docking preference.
+            self.room=334
+            self.resize(334 if self.track.title or self.hub.event else 176,38)
+            area=screen.availableGeometry()
+            self.move(area.left()+11,area.bottom()-self.height()-10)
+        else:
+            self.resize(min(334 if self.track.title or self.hub.event else 176,self.room),h)
+            self.move(11,round((top+height/2)/dpr-h/2))
         if not self.isVisible():
             self.show()
         on_top(self)
@@ -731,13 +773,16 @@ def autorun(enabled):
         file.unlink(missing_ok=True)
 
 def main():
-    logging.basicConfig(level=logging.WARNING,handlers=[RotatingFileHandler(
-        ROOT/"HeiuNG.log",maxBytes=128000,backupCount=1,encoding="utf8")])
-    sys.excepthook=lambda *args: logging.error("HeiuNG exception",exc_info=args)
     k=ctypes.windll.kernel32
     k.CreateMutexW.restype=ctypes.c_void_p
+    k.CreateEventW.restype=ctypes.c_void_p
+    event=ctypes.c_void_p(k.CreateEventW(None,False,False,"Local\\HeiuNGIslandShow_V1"))
     handle=k.CreateMutexW(None,False,"Local\\HeiuNGIslandPlayer_V1")
-    if not handle or k.GetLastError()==183:
+    if not handle:
+        raise ctypes.WinError()
+    if k.GetLastError()==183:
+        if event and "--update-result" not in sys.argv:
+            k.SetEvent(event)
         return
     app=QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
@@ -745,10 +790,20 @@ def main():
     app.setWindowIcon(QIcon(str(ROOT/"HeiuNG.ico")))
     bar=Island()
     bar.start()
+    if event:
+        show_timer=QTimer(bar)
+        show_timer.timeout.connect(lambda: bar.reveal() if k.WaitForSingleObject(event,0)==0 else None)
+        show_timer.start(450)
+    logging.getLogger("startup").info("HeiuNG ready, tray available: %s",QSystemTrayIcon.isSystemTrayAvailable())
+    sys.excepthook=lambda *args: logging.error("HeiuNG exception",exc_info=args)
     app.exec()
     bar.hub.stop()
     bar.dock.stopping=bar.media.stopping=True
     bar.tray.hide()
 
 if __name__=="__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        startup_failure(*sys.exc_info())
+        sys.exit(76)

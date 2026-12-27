@@ -6,6 +6,12 @@ HeiuNG là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có t
 
 Bộ cài cho Windows 11 x64 đã kèm Python và các thư viện. Bản EXE chưa có chữ ký Authenticode và có thể bị Windows chặn. Giữ nguyên các biện pháp bảo vệ của Windows.
 
+## Nếu chưa thấy Island
+
+- Nếu chưa thấy màn hình **Hoàn tất**, hãy kiểm tra thông báo của trình cài đặt và Windows Security. Nếu Windows chặn EXE, giữ nguyên thiết lập bảo vệ và lưu lại thông báo lỗi.
+- Nếu cài xong, mở **HeiuNG** từ Start. Từ 1.1.1, mở ứng dụng lần thứ hai sẽ đưa bảng điều khiển ra trước. Dùng biểu tượng HeiuNG cạnh đồng hồ → **Vị trí** để chuyển màn hình.
+- Thư mục cài mặc định của tài khoản hiện tại là `%LOCALAPPDATA%\Programs\HeiuNG`. Nếu gặp lỗi khởi động, kiểm tra tệp `HeiuNG.log` tại đây.
+
 ## Chạy từ mã nguồn
 
 Cài Python 3.14 x64 cho Windows. Mở PowerShell tại thư mục dự án rồi chạy
@@ -78,7 +84,7 @@ LRC nâng cao hoặc VTT có mốc thời gian từng từ sẽ tô sáng lần 
 3. Chọn thư mục `extension` trong mã nguồn hoặc `%LOCALAPPDATA%\Programs\HeiuNG\extension` nếu đã dùng bộ cài. Tải lại các tab nhạc đang mở.
 4. Bật CC trên YouTube hoặc mở chế độ Lời bài hát trong Spotify Web. Khi trang hiển thị dòng đang phát và tên khớp với phiên Windows, Island sẽ thay tiêu đề bằng dòng đó. Không có hiệu ứng tô từng từ. Nếu trang không đánh dấu dòng hiện tại, tiêu đề sẽ được giữ lại.
 
-Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotify.com. Nó gửi tên, nghệ sĩ, dòng đang hiện, vị trí phát, thời lượng và tốc độ tới 127.0.0.1 trên máy, cổng 49378. Không lưu lịch sử lời. Nếu đã cài phiên bản trước, bấm Tải lại ở trang tiện ích rồi tải lại tab nhạc để nhận cập nhật thời gian từ trình duyệt. Ứng dụng nhận phiên ưu tiên từ Windows nên cũng có thể hiện nguồn phát khác. Các cột sóng dựa trên mức âm thanh chung của loa mặc định. Nền và vị trí được vẽ trên cửa sổ nổi ở Taskbar chính phía dưới, với các biểu tượng căn giữa và Widgets đã ẩn. Khi không đủ chỗ, ở chế độ toàn màn hình hoặc khi Taskbar tự ẩn, Island có thể ẩn đi.
+Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotify.com. Nó gửi tên, nghệ sĩ, dòng đang hiện, vị trí phát, thời lượng và tốc độ tới 127.0.0.1 trên máy, cổng 49378. Không lưu lịch sử lời. Nếu đã cài phiên bản trước, bấm Tải lại ở trang tiện ích rồi tải lại tab nhạc để nhận cập nhật thời gian từ trình duyệt. Ứng dụng nhận phiên ưu tiên từ Windows nên cũng có thể hiện nguồn phát khác. Các cột sóng dựa trên mức âm thanh chung của loa mặc định. Nền và vị trí được vẽ trên cửa sổ nổi ở Taskbar chính phía dưới, với các biểu tượng căn giữa và Widgets đã ẩn. Nếu Taskbar không đủ chỗ, tự ẩn hoặc chưa sẵn sàng, Island sẽ nổi gần góc dưới bên trái. Khi có ứng dụng toàn màn hình trên màn hình chính, Island tạm ẩn đi.
 
 ## Gỡ cài đặt
 

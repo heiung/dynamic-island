@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("HeiuNG")]
 [assembly: AssemblyProduct("HeiuNG")]
 [assembly: AssemblyDescription("HeiuNG - Bốn mùa Hà Nội")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 internal static class HeiuNG {
     [STAThread]
@@ -17,15 +17,23 @@ internal static class HeiuNG {
         string runtime = Path.Combine(dir, @"runtime\pythonw.exe");
         string entry = Path.Combine(dir, "island.py");
         try {
-            if (!File.Exists(runtime) || !File.Exists(entry))
-                throw new FileNotFoundException("Thiếu thành phần ứng dụng. Hãy chạy lại HeiuNG-Setup.exe.");
+            foreach (string file in new [] {@"runtime\pythonw.exe", @"runtime\python314.dll",
+                     @"runtime\python314._pth", @"runtime\Lib\encodings\__init__.py",
+                     @".deps\PySide6\plugins\platforms\qwindows.dll", @"island.py"}) {
+                if (!File.Exists(Path.Combine(dir, file)))
+                    throw new FileNotFoundException("Thiếu " + file + ". Hãy chạy lại HeiuNG-Setup.exe.");
+            }
             if (args.Length == 1 && args[0] == "--check") return 0;
             ProcessStartInfo info = new ProcessStartInfo(runtime, "-B \"" + entry + "\"");
             info.WorkingDirectory = dir;
             info.UseShellExecute = false;
+            info.EnvironmentVariables["QT_QPA_PLATFORM_PLUGIN_PATH"] =
+                Path.Combine(dir, @".deps\PySide6\plugins\platforms");
+            info.EnvironmentVariables["QT_PLUGIN_PATH"] = Path.Combine(dir, @".deps\PySide6\plugins");
             using (Process proc = Process.Start(info)) {
-                if (proc.WaitForExit(2000) && proc.ExitCode != 0)
-                    throw new Exception("Ứng dụng không mở được. Kiểm tra HeiuNG.log trong thư mục cài đặt.");
+                if (proc.WaitForExit(15000) && proc.ExitCode != 0 && proc.ExitCode != 76)
+                    throw new Exception("Không thể mở HeiuNG (0x" + proc.ExitCode.ToString("X8") +
+                                        ").\nNhật ký: " + Path.Combine(dir,"HeiuNG.log"));
             }
             return 0;
         } catch (Exception e) {
