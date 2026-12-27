@@ -35,7 +35,7 @@ from PySide6.QtGui import QIcon,QCursor,QDesktopServices,QImageReader,QImage,QPi
 from scenes import *
 from controls import player
 from media import Media, Track, Sound, matching
-from desktop import Dock,fullscreen,on_top,animations
+from desktop import Dock,fullscreen,on_top,above_tray,animations
 from lyrics import Lyrics,FORMATS
 from extras import Mixer,SleepTimer,anchor,pin,restore,limit
 from hub import Hub
@@ -124,6 +124,8 @@ class Card(Surface):
     def show_card(self):
         self.target=1
         if not self.isVisible():
+            if self.bar.docked and self.bar.isVisible() and not above_tray(self.bar):
+                on_top(self.bar)
             self.title_start=now()
             self.move(anchor(self,self.bar))
             self.show()
@@ -259,8 +261,9 @@ class Island(Surface):
         self.dock_rect=None
         self.last_layout=None
         self.layout_watch=QTimer(self)
-        self.layout_watch.setInterval(4000)
+        self.layout_watch.setInterval(3000)
         self.layout_watch.timeout.connect(self.check_layout)
+        self._z_check=0
         self.mixer=None
         self.sleep=SleepTimer(self)
         self.lyrics=Lyrics(ROOT/"lyrics")
@@ -307,8 +310,25 @@ class Island(Surface):
 
     def check_layout(self):
         # Explorer can be late, unavailable or blocked in UI Automation.
-        if self.last_layout is None or now()-self.last_layout>4:
+        if self.last_layout is None or now()-self.last_layout>6:
             self.place(0,0,0)
+
+    def keep_above_tray(self,t=None):
+        if not self.docked or not self.isVisible():
+            return
+        now_t=now() if t is None else t
+        if now_t<self._z_check:
+            return
+        if not above_tray(self):
+            if fullscreen():
+                self.hide()
+                self.card.hide()
+                self._z_check=now_t+.5
+                return
+            on_top(self)
+            self._z_check=now_t+(.25 if above_tray(self) else .5)
+        else:
+            self._z_check=now_t+.25
 
     def reveal(self):
         if self.hub.panel and self.hub.panel.isVisible():
@@ -379,11 +399,16 @@ class Island(Surface):
             self.docked=True
             h=max(24,tb_h-1)
             wanted=self.hub.event_width() if self.hub.event else (340 if self.track.title else self.idle_width(True))
-            self.resize(min(wanted,self.room),h)
-            self.move(0,tb_top+1)
+            target_w=min(wanted,self.room)
+            if self.width()!=target_w or self.height()!=h:
+                self.resize(target_w,h)
+            if self.x()!=0 or self.y()!=tb_top+1:
+                self.move(0,tb_top+1)
         if not self.isVisible():
             self.show()
-        on_top(self)
+            on_top(self)
+        elif not self.docked or not above_tray(self):
+            on_top(self)
 
     def choose(self,i):
         self.seasonal=i<0
@@ -521,6 +546,7 @@ class Island(Surface):
             if self.timer.interval()!=220:
                 self.timer.setInterval(220)
             return
+        self.keep_above_tray(t)
         card=self.card
         card_visible=card.isVisible()
         if card_visible and self.dock_rect and not self.moving:
