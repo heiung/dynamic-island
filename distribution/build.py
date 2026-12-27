@@ -25,7 +25,7 @@ for name in ("python.exe","pythonw.exe","python314.dll","python3.dll","vcruntime
     copy(PY/name,app/"runtime"/name)
 for path in (PY/"DLLs").iterdir():
     if (path.suffix in (".pyd",".dll") and path.name not in ("_sqlite3.pyd","sqlite3.dll",
-            "_ssl.pyd","_hashlib.pyd","libssl-3.dll","libcrypto-3.dll")
+            "_ssl.pyd","_hashlib.pyd","libssl-3.dll","libcrypto-3.dll","libtommath.dll","zlib1.dll")
             and not path.name.startswith(("_tkinter","tcl","tk8","_remote_debugging","_test","_ctypes_test"))):
         copy(path,app/"runtime/DLLs"/path.name)
 for path in (PY/"Lib").rglob("*.py"):
@@ -86,7 +86,7 @@ for name in ("manifest.json","bridge.js","read.js"):
 copy(ROOT/"assets/Kenamic.ico",app/"Kenamic.ico")
 copy(HERE/"installer.py",app/"installer.py")
 copy(HERE/"uninstall.py",app/"uninstall.py")
-for name in ("gpl-3.0.txt","lgpl-3.0.txt"):
+for name in ("gpl-3.0.txt","lgpl-3.0.txt","windows.lock"):
     copy(HERE/name,app/"licenses"/name)
 text(app/"licenses/NOTICE.txt","""Kenamic bundles unmodified, dynamically loaded Qt 6 / PySide6 / Shiboken 6.12.1
 under LGPL 3.0. Library replacement and relinking are supported by the loose files

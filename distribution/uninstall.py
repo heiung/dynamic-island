@@ -29,9 +29,18 @@ def special_folders():
     return {k: Path(shell.SpecialFolders.Item(k)) for k in ("Startup", "Desktop", "Programs")}
 
 
+def pythonw_for(dest):
+    bundled = dest/"runtime/pythonw.exe"
+    if bundled.is_file():
+        return bundled
+    py = Path(sys.executable)
+    pyw = py.with_name("pythonw.exe")
+    return pyw if pyw.is_file() else py
+
+
 def make_shortcut(dest, path, script="island.py"):
     link = shortcut()
-    link.SetPath(str(dest/"runtime/pythonw.exe"))
+    link.SetPath(str(pythonw_for(dest)))
     link.SetArguments(f'-B "{dest/script}"')
     link.SetWorkingDirectory(str(dest))
     link.SetIconLocation(str(dest/"Kenamic.ico"), 0)
@@ -62,7 +71,10 @@ def package_files(root):
     if root.resolve() != root or root.is_junction() or root.is_symlink():
         raise ValueError("Thư mục cài đặt đã được chuyển hướng.")
     names = (root/INVENTORY).read_text(encoding="utf8").splitlines()
-    if not {"island.py", "wincom.py", "runtime/pythonw.exe", INVENTORY}.issubset(names):
+    required = {"island.py", "wincom.py", INVENTORY}
+    if (root/"runtime/pythonw.exe").is_file():
+        required.add("runtime/pythonw.exe")
+    if not required.issubset(names):
         raise ValueError("Thiếu danh sách tệp cài đặt.")
     for name in names:
         parts = name.split("/")
@@ -78,13 +90,17 @@ def package_files(root):
 
 
 def owned_links(root, folders):
+    bundled = root/"runtime/pythonw.exe"
+    has_bundled = bundled.is_file()
     for folder in {*folders.values(), root}:
         for name in ("Kenamic.lnk", REMOVE_LINK):
             path = folder/name
             if path.is_file() and not path.is_symlink():
                 link = shortcut(path)
+                target = Path(link.GetPath(0))
+                target_ok = (target == bundled) if has_bundled else (target.name.casefold() == "pythonw.exe")
                 script = "island.py" if name == "Kenamic.lnk" else "uninstall.py"
-                if (Path(link.GetPath(0)) == root/"runtime/pythonw.exe"
+                if (target_ok
                         and link.GetArguments().casefold() == f'-B "{root/script}"'.casefold()):
                     yield path
 

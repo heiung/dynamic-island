@@ -70,6 +70,18 @@ if len(sys.argv)==1:
         assert (folders["Desktop"]/"Kenamic.lnk").exists()
         assert lyrics.read_bytes()==b"ok" and (prefix/"preferences.ini").exists()
         assert (prefix/".iqair_key").read_bytes()==b"test" and (prefix/"custom.txt").exists()
+        # Verify native-Python installs (without runtime/pythonw.exe) also validate and track shortcuts.
+        native=base/"native"
+        (native/"licenses").mkdir(parents=True)
+        for fn in ("island.py","wincom.py","uninstall.py","Kenamic.ico"):
+            (native/fn).write_bytes(b"ok")
+        (native/"licenses/package-files.txt").write_text("island.py\nwincom.py\nuninstall.py\nKenamic.ico\nlicenses/package-files.txt\n",encoding="utf8")
+        native_folders={f:base/("n-"+f) for f in ("Programs","Startup","Desktop")}
+        for nf in native_folders.values():
+            nf.mkdir(parents=True)
+        assert "island.py" in package_files(native)
+        make_shortcut(native,native_folders["Desktop"]/"Kenamic.lnk")
+        assert len(list(owned_links(native,native_folders)))==1
     print("Install, relocation, reinstall, shortcuts, preferences and safe removal verified.")
 else:
     import island, air, wincom, asyncio, windows_http

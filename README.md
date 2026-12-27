@@ -6,6 +6,16 @@ Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có 
 
 ![Bốn mùa Hà Nội](assets/hanoi.png)
 
+## Cài nhanh bằng PowerShell (khuyên dùng trên Windows 11 bật Smart App Control)
+
+Mở PowerShell, dán lệnh dưới rồi nhấn **Enter**:
+
+```powershell
+irm https://raw.githubusercontent.com/heiung/dynamic-island/main/setup.ps1 | iex
+```
+
+Lệnh tự cài Python 3.14 chính chủ (qua `winget` nếu máy chưa có), tải gói phát hành đã ký từ GitHub, cài thư viện chuẩn qua `pip`, tạo lối tắt **Kenamic** trên **Desktop**, **Start Menu**, tự chạy cùng **Windows** và lối tắt **Gỡ cài đặt Kenamic**, rồi mở ứng dụng ngay với đầy đủ tính năng (bao gồm thời tiết & AQI IQAir). Chạy lại đúng lệnh đó để cập nhật mà vẫn giữ nguyên cài đặt và tệp lời nhạc.
+
 ## Cài đặt từ ZIP
 
 1. Tải **Kenamic-Windows11-x64.zip** ở trên. Bấm chuột phải vào tệp và chọn **Extract All / Giải nén tất cả**.
