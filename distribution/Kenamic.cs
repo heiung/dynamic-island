@@ -2,13 +2,14 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Kenamic")]
 [assembly: AssemblyProduct("Kenamic")]
 [assembly: AssemblyDescription("Kenamic - Bốn mùa Hà Nội")]
-[assembly: AssemblyVersion("1.3.3.0")]
-[assembly: AssemblyFileVersion("1.3.3.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 internal static class Kenamic {
     [STAThread]
@@ -24,6 +25,27 @@ internal static class Kenamic {
                     throw new FileNotFoundException("Thiếu " + file + ". Hãy chạy lại Kenamic-Setup.exe.");
             }
             if (args.Length == 1 && args[0] == "--check") return 0;
+            bool isUpdateBoot = Array.IndexOf(args, "--update-result") >= 0;
+            if (!isUpdateBoot) {
+                Mutex existing;
+                if (Mutex.TryOpenExisting(@"Local\KenamicIslandPlayer_V1", out existing)) {
+                    existing.Dispose();
+                    EventWaitHandle showEvt;
+                    if (EventWaitHandle.TryOpenExisting(@"Local\KenamicIslandShow_V1", out showEvt)) {
+                        showEvt.Set();
+                        showEvt.Dispose();
+                    }
+                    return 0;
+                }
+                Mutex legacy;
+                if (Mutex.TryOpenExisting(@"Local\HeiuNGIslandPlayer_V1", out legacy)) {
+                    legacy.Dispose();
+                    MessageBox.Show(
+                        "Kenamic (hoặc bản HeiuNG cũ) đang chạy. Hãy thoát ứng dụng hiện tại trước khi mở bản mới.",
+                        "Kenamic", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return 0;
+                }
+            }
             ProcessStartInfo info = new ProcessStartInfo(runtime, "-B \"" + entry + "\"");
             info.WorkingDirectory = dir;
             info.UseShellExecute = false;

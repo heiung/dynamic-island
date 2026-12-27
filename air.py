@@ -53,13 +53,6 @@ def api_key():
     if env:
         return env
     try:
-        import air_secret
-        val = str(getattr(air_secret, "IQAIR_API_KEY", "")).strip()
-        if val:
-            return val
-    except ImportError:
-        pass
-    try:
         path = ROOT / ".iqair_key"
         if path.is_file():
             return path.read_text(encoding="utf-8").strip()
@@ -511,12 +504,18 @@ class AirService(QObject):
     def refresh(self):
         if self.busy or self.stopping or self.consent != "allow":
             return
+        key = self.key_provider()
+        if not key:
+            self.reading = None
+            self.state = "error"
+            self.error = "Đặt biến IQAIR_API_KEY bằng khóa IQAir cá nhân rồi mở lại Kenamic."
+            self.updated.emit()
+            return
         self.busy = True
         if self.reading is None:
             self.state = "loading"
         self.error = ""
         self.updated.emit()
-        key = self.key_provider()
 
         def worker():
             try:
@@ -841,6 +840,6 @@ class LocationConsentOverlay(QWidget):
         p.drawText(
             R(42, 216, 314, 62),
             Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
-            "Kenamic dùng định vị GPS của Windows để tự động cập nhật thời tiết và chất lượng không khí mỗi giờ lúc xx:05. Tọa độ chỉ dùng để tra cứu IQAir, không lưu lịch sử.",
+            "Nếu bạn đã đặt khóa IQAIR_API_KEY, Kenamic sẽ gửi tọa độ Windows đến IQAir để lấy thời tiết và AQI mỗi giờ. Bạn có thể tắt định vị trong menu chuột phải.",
         )
         p.end()

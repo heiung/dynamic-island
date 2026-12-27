@@ -1,0 +1,125 @@
+name: Kenamic Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Request production signatures from SignPath
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    env:
+      PYTHONUTF8: '1'
+      SIGN: ${{ (startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.sign) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.7'
+          architecture: x64
+      - name: Validate release ref and SignPath settings
+        env:
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_POLICY_SLUG }}
+        run: |
+          $version = python -c 'from update_core import VERSION; print(VERSION)'
+          if (!$version) { throw 'Missing version' }
+          "PRODUCT_VERSION=$version.0" >> $env:GITHUB_ENV
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Version mismatch' }
+          if ($env:SIGN -eq 'true') {
+            if ($env:GITHUB_REPOSITORY -ne 'heiung/dynamic-island' -or $env:GITHUB_REF_TYPE -ne 'tag') { throw 'Select a release tag' }
+            if (!$env:ORG -or !$env:PROJECT -or !$env:POLICY) { throw 'SignPath configuration incomplete' }
+          }
+      - name: Install pinned Windows dependencies
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes --no-deps --target .deps -r distribution/windows.lock
+      - run: node tests/captions.cjs
+      - run: python tests/updates.py
+      - run: python distribution/build.py
+      - run: python distribution/test_archive.py --ci
+      - name: Compile launcher
+        run: |
+          Expand-Archive -LiteralPath dist/Kenamic-Windows11-x64.zip -DestinationPath dist/stage
+          ./distribution/build-exe.ps1 -Phase Launcher -Source dist/stage/Kenamic
+      - name: Upload launcher for signing
+        if: env.SIGN == 'true'
+        id: launcher
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: launcher-unsigned-${{ github.run_attempt }}
+          path: dist/stage/Kenamic/Kenamic.exe
+          if-no-files-found: error
+      - name: Request launcher approval
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: launcher
+          parameters: |
+            version: ${{ toJSON(env.PRODUCT_VERSION) }}
+          github-artifact-id: ${{ steps.launcher.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/signed-launcher
+      - name: Verify and embed signed launcher
+        if: env.SIGN == 'true'
+        run: |
+          ./distribution/check-signpath.ps1 dist/signed-launcher/Kenamic.exe
+          Copy-Item dist/signed-launcher/Kenamic.exe dist/stage/Kenamic/Kenamic.exe -Force
+      - name: Build Inno Setup
+        run: ./distribution/build-exe.ps1 -Phase Installer -Source dist/stage/Kenamic
+      - name: Test Inno on the disposable Windows machine
+        run: ./distribution/test-inno.ps1
+      - name: Upload setup for signing
+        if: env.SIGN == 'true'
+        id: setup
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: setup-unsigned-${{ github.run_attempt }}
+          path: dist/Kenamic-Setup.exe
+          if-no-files-found: error
+      - name: Request setup approval
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: setup
+          parameters: |
+            version: ${{ toJSON(env.PRODUCT_VERSION) }}
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/signed-setup
+      - name: Verify signed installer
+        if: env.SIGN == 'true'
+        run: ./distribution/check-signpath.ps1 dist/signed-setup/Kenamic-Setup.exe
+      - name: Collect release files
+        run: |
+          New-Item -ItemType Directory -Path dist/release
+          Copy-Item dist/*-Windows11-x64.zip dist/release
+          if ($env:SIGN -eq 'true') { Copy-Item dist/signed-setup/Kenamic-Setup.exe dist/release }
+          Get-FileHash dist/release/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: kenamic-windows-${{ github.run_attempt }}
+          path: dist/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

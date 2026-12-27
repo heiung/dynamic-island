@@ -916,6 +916,8 @@ class Island(Surface):
         QMenu::separator{height:1px;background:#2b3548;margin:5px 8px;}""")
         m.addAction("Tiện ích · Thiết bị",lambda:self.hub.show(0))
         m.addAction("Thời tiết & Không khí",lambda:self.hub.show(1))
+        if self.hub.air.consent == "allow":
+            m.addAction("Tắt định vị IQAir",self.hub.air.deny_consent)
         m.addAction("Đổi tên hiển thị…",lambda:(self.hub.show(0),self.hub.panel.start_rename()))
         m.addAction("Pomodoro",lambda:self.hub.show(2))
         m.addAction("Lịch sử Clipboard",lambda:self.hub.show(3))
@@ -1011,6 +1013,11 @@ def main():
         if event and "--update-result" not in sys.argv:
             k.SetEvent(event)
         return
+    legacy_handle=k.CreateMutexW(None,False,"Local\\HeiuNGIslandPlayer_V1")
+    if legacy_handle and k.GetLastError()==183:
+        k.CloseHandle(ctypes.c_void_p(legacy_handle))
+        if "--update-result" not in sys.argv:
+            return
     app=QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(QIcon(str(icon_file())))

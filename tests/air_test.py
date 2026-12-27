@@ -15,7 +15,8 @@ from hub import Panel
 from island import Island, QApplication, QSettings, Qt, QPainter, QColor, QPixmap
 from PySide6.QtTest import QTest
 
-OUT_DIR = Path(r"C:\Users\Admin\.gemini\antigravity\brain\212a0beb-f4f3-4bf9-99f4-7a7cf73191c0\scratch")
+OUT_DIR = ROOT / "dist" / "air-tests"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def test_scheduling_and_helpers():
@@ -115,6 +116,9 @@ def test_consent_cache_alerts_and_ui():
         alerts = []
         svc.alert_aqi.connect(alerts.append)
         svc.prefs.setValue("location_consent", "allow")
+        with patch.object(svc, "key_provider", return_value=""), patch.object(air, "read_gps") as gps:
+            svc.refresh()
+            assert svc.state == "error" and not svc.busy and not gps.called
         svc._finish("ok", make_reading(68, 24, "02d"))
         assert svc.state == "ok" and svc.cache_path.is_file() and not alerts
         bar.apply_width()

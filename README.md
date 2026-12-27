@@ -2,9 +2,13 @@
 
 Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
 
-**[Tải Kenamic-Setup.exe](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Setup.exe)** · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
+**[Tải Kenamic cho Windows 11 x64 (.zip)](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
-Bộ cài cho Windows 11 x64 đã kèm Python và các thư viện. Bản EXE chưa có chữ ký Authenticode và có thể bị Windows chặn. Giữ nguyên các biện pháp bảo vệ của Windows.
+Giải nén toàn bộ ZIP, mở `Cai-dat.cmd`, chọn tùy chỉnh rồi bấm **Cài đặt và mở**. Bộ cài đã kèm Python và thư viện. Phiên bản 1.4.0 phát hành dưới dạng ZIP, chưa có EXE ký bởi SignPath Foundation. Nếu Windows chặn tệp, hãy giữ nguyên thiết lập bảo vệ.
+
+## Code signing policy
+
+Kenamic đã tích hợp quy trình yêu cầu ký qua SignPath trên [GitHub Actions](https://github.com/heiung/dynamic-island/actions/workflows/windows.yml). Việc ký bằng chứng chỉ của SignPath Foundation cần được chấp thuận. Xem [Code signing policy](CODE_SIGNING.md), [Quyền riêng tư](PRIVACY.md) và [giấy phép MIT](LICENSE). Mã và thư viện bên thứ ba giữ giấy phép tương ứng.
 
 ## Nếu chưa thấy Island
 
@@ -32,9 +36,13 @@ python distribution/build.py
 .\distribution\build-exe.ps1
 ```
 
-Hai tệp đầu ra là `dist/Kenamic-Windows11-x64.zip` và `dist/Kenamic-Setup.exe`. Bản EXE tự biên dịch chưa được ký số và có thể bị Windows chặn. Xem [hướng dẫn bản EXE](distribution/HUONG-DAN-EXE.txt) hoặc [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
+Hai tệp đầu ra là `dist/Kenamic-Windows11-x64.zip` và `dist/Kenamic-Setup.exe`. Mặc định bản EXE cục bộ dùng chứng chỉ tự ký và có thể bị Windows chặn. Xem [quy trình phát hành](distribution/RELEASE.md) và [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
 
 ![Bốn mùa Hà Nội](hanoi.png)
+
+## Thời tiết và chất lượng không khí
+
+Từ 1.4.0, hãy đặt biến môi trường người dùng `IQAIR_API_KEY` bằng khóa IQAir của bạn rồi mở lại Kenamic. Bạn cũng có thể lưu khóa dưới dạng văn bản trong tệp `.iqair_key` bên cạnh `island.py` trên máy cá nhân. Không chia sẻ tệp này. Mở thẻ Không khí và cho phép định vị để gửi tọa độ đến IQAir. Bấm chuột phải → **Tắt định vị IQAir** để ngừng tra cứu và xóa bộ nhớ đệm. Các tính năng khác hoạt động khi không có khóa.
 
 ## Cập nhật
 

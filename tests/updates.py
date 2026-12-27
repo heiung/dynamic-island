@@ -3,6 +3,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -56,7 +57,14 @@ def test_files(td):
     stage()
     core.replace_files(dest, job, lambda: None)
     assert (dest/"island.py").read_bytes() == b"new" and (dest/"preferences.ini").read_bytes() == b"prefs"
-    print("Version, path validation, rollback and upgrade OK")
+    custom = td/"custom-install"
+    (custom/"runtime").mkdir(parents=True)
+    (custom/"runtime/pythonw.exe").write_bytes(b"py")
+    with patch.object(core, "ROOT", custom.resolve()), patch.object(core, "install_locations", return_value={custom.resolve()}):
+        assert core.installed()
+    with patch.object(core, "ROOT", custom.resolve()), patch.object(core, "install_locations", return_value={dest.resolve()}):
+        assert not core.installed()
+    print("Version, path validation, custom install dir, rollback and upgrade OK")
 
 
 def test_signed(td):
@@ -66,8 +74,12 @@ def test_signed(td):
     bad = json.loads(raw)
     bad["payload"] = base64.b64encode(base64.b64decode(bad["payload"]) + b" ").decode()
     reject(lambda: core.manifest(json.dumps(bad)))
-    exe = (root/"dist/Kenamic-Setup.exe").read_bytes()
-    assert hashlib.sha256(exe).hexdigest() == info["setupSha256"]
+    if "--zip-only" in sys.argv:
+        assert "setupSha256" not in info
+    else:
+        exe = (root/"dist/Kenamic-Setup.exe").read_bytes()
+        assert hashlib.sha256(exe).hexdigest() == info["setupSha256"]
+        check_authenticode()
     with (root/"dist"/core.ARCHIVE).open("rb") as stream:
         body = core.receive(stream, info, lambda pct: None)
     core.unpack(body, td/"unpacked")
@@ -78,17 +90,31 @@ def test_signed(td):
     with zipfile.ZipFile(io.BytesIO(legacy_zip)) as z:
         names = set(z.namelist())
         for req in ("HeiuNG/island.py", "HeiuNG/update_core.py", "HeiuNG/updater.py",
-                    "HeiuNG/air.py", "HeiuNG/air_secret.py",
+                    "HeiuNG/air.py", "HeiuNG/licenses/LICENSE",
+                    "Kenamic/logo.png", "Kenamic/cover.png", "HeiuNG/logo.png", "HeiuNG/cover.png",
                     "HeiuNG/runtime/pythonw.exe", "HeiuNG/extension/manifest.json", "HeiuNG/HeiuNG.ico"):
             assert req in names, req
         assert z.read("HeiuNG/island.py") == (root/"island.py").read_bytes()
         assert z.read("HeiuNG/air.py") == (root/"air.py").read_bytes()
-        assert b"IQAIR_API_KEY" in z.read("Kenamic/air_secret.py")
-        assert b"IQAIR_API_KEY" in z.read("HeiuNG/air_secret.py")
+        assert not any(n.endswith(("air_secret.py", ".iqair_key")) for n in names)
     body[0] ^= 1
     reject(lambda: core.validate(body, info))
     reject(lambda: core.receive(io.BytesIO(b"partial"), info, lambda pct: None))
     print("Signature, SHA-256, truncation, tampering and full extraction OK")
+
+
+def check_authenticode():
+    import subprocess
+    # Windows PowerShell must load its own Security module even under PowerShell 7.
+    env = os.environ.copy()
+    env.pop("PSMODULEPATH", None)
+    sig_check = subprocess.run(
+        ["powershell", "-NoProfile", "-Command",
+         "$s=Get-AuthenticodeSignature -LiteralPath 'dist/Kenamic-Setup.exe'; "
+         "if (!$s.TimeStamperCertificate -or $s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -eq $s.SignerCertificate.Issuer) { exit 1 }; "
+         "Write-Output ($s.Status.ToString() + ' ' + $s.SignerCertificate.Subject + ' ' + $s.SignerCertificate.SignatureAlgorithm.FriendlyName)"],
+        cwd=root, env=env, stdout=subprocess.PIPE, text=True, check=True)
+    print("Setup Authenticode:", sig_check.stdout.strip())
 
 
 def test_ui(td):

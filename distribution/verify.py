@@ -26,24 +26,28 @@ if len(sys.argv)==1:
         for key in folders:
             link=shortcut(folders[key]/"Kenamic.lnk")
             assert Path(link.GetPath(0)).samefile(prefix/"runtime/pythonw.exe")
-            assert str(prefix/"island.py") in link.GetArguments()
+            assert link.GetArguments() == f'-B "{prefix / "island.py"}"'
+            assert Path(link.GetWorkingDirectory()).samefile(prefix)
         assert (prefix/"extension/manifest.json").exists()
         shutil.copyfile(__file__,prefix/"verify.py")
-        subprocess.run([prefix/"runtime/python.exe","-B",prefix/"verify.py","--installed"],cwd=prefix,check=True,timeout=45)
-        install(prefix,folders,False,False,False)
+        subprocess.run([prefix/"runtime/pythonw.exe","-B",prefix/"verify.py","--installed"],cwd=prefix,check=True,timeout=45)
+        install(prefix,folders,False,False,False,offline=True)
         assert not (folders["Startup"]/"Kenamic.lnk").exists()
-        assert not QSettings(str(prefix/"preferences.ini"),QSettings.IniFormat).value("history",True,type=bool)
+        prefs=QSettings(str(prefix/"preferences.ini"),QSettings.IniFormat)
+        assert not prefs.value("history",True,type=bool)
+        assert not prefs.value("checkUpdates",True,type=bool)
+        assert prefs.value("location_consent")=="deny"
     print("Installer, relocation, update, shortcuts and settings verified.")
 else:
-    import island, air, air_secret, comtypes, asyncio
+    import island, air, comtypes, asyncio
     from hub import Panel
     from hardware import endpoints,display,power
     from media import Manager
     from desktop import Dock
     import winrt.windows.media.control, winrt.windows.devices.geolocation, pycaw, psutil, PySide6
     import threading
-    assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (pycaw,psutil,comtypes,PySide6,island,air,air_secret,winrt.windows.media.control,winrt.windows.devices.geolocation))
-    assert bool(air.api_key())
+    assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (pycaw,psutil,comtypes,PySide6,island,air,winrt.windows.media.control,winrt.windows.devices.geolocation))
+    assert not air.api_key()
     b=island.Island()
     b.settings.setValue("location_consent","deny")
     assert b.settings.value("history",False,type=bool)
@@ -56,6 +60,8 @@ else:
     for i in range(5):
         b.hub.panel.tab(i)
         assert not b.hub.panel.grab().isNull()
+    if os.environ.get("KENAMIC_TEST_NO_HARDWARE") == "1":
+        sys.exit(0)
     dock=[]
     media=[]
     b.dock.layout.connect(lambda *args:dock.append(args))

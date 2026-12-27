@@ -7,9 +7,12 @@ preferences.ini
 lyrics/
 bin/
 dist/
+/branding/
 *.py[cod]
 *.png
 !hanoi.png
+!logo.png
+!cover.png
 Luma.ico
 .venv/
 .env

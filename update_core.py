@@ -13,9 +13,11 @@ import sys
 import tempfile
 import time
 import urllib.request
+import winreg
 import zipfile
 
-VERSION = "1.3.3"
+VERSION = "1.4.0"
+APP_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{40B932F2-264F-4A30-8861-7663CE7F8D3D}_is1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
 LEGACY_TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "HeiuNG"
@@ -93,8 +95,20 @@ def validate(body, data):
         raise ValueError("Corrupt package")
 
 
+def install_locations():
+    locations = {TARGET.resolve(), LEGACY_TARGET.resolve()}
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, APP_UNINSTALL_KEY) as key:
+            loc, _ = winreg.QueryValueEx(key, "InstallLocation")
+            if loc:
+                locations.add(Path(str(loc).strip()).resolve())
+    except OSError:
+        pass
+    return locations
+
+
 def installed():
-    return ROOT in {TARGET.resolve(), LEGACY_TARGET.resolve()} and (ROOT/"runtime/pythonw.exe").is_file()
+    return ROOT.resolve() in install_locations() and (ROOT/"runtime/pythonw.exe").is_file() and os.access(ROOT, os.W_OK)
 
 
 def prepare(raw, progress):
@@ -140,7 +154,7 @@ def unpack(body, dest):
                    "\\" in p or ":" in p for p in parts):
                 raise ValueError("Invalid archive path")
             if len(parts) == 1:
-                if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "hanoi.png",
+                if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "hanoi.png", "logo.png", "cover.png",
                                                         "defaults.ini", "Kenamic.ico", "HeiuNG.ico"}):
                     continue
                 if name in ("installer.py", "verify.py"):

@@ -61,14 +61,10 @@ for path in DEPS.rglob("*"):
     copy(path,app/".deps"/rel)
 
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
-             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","Kenamic.ico","requirements.txt","hanoi.png"):
+             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","Kenamic.ico","requirements.txt","hanoi.png","logo.png","cover.png"):
     copy(ROOT/name,app/name)
-iqair_key=os.environ.get("IQAIR_API_KEY","").strip()
-if not iqair_key and (ROOT/".iqair_key").is_file():
-    iqair_key=(ROOT/".iqair_key").read_text(encoding="utf-8").strip()
-if not iqair_key:
-    raise SystemExit("Missing IQAIR_API_KEY or .iqair_key")
-text(app/"air_secret.py",f"IQAIR_API_KEY = {iqair_key!r}\n")
+for name in ("LICENSE","PRIVACY.md","CODE_SIGNING.md"):
+    copy(ROOT/name,app/"licenses"/name)
 for name in ("manifest.json","bridge.js","read.js"):
     copy(ROOT/"extension"/name,app/"extension"/name)
 copy(HERE/"installer.py",app/"installer.py")
@@ -107,9 +103,10 @@ popd
 # Lightweight compatibility bridge so installed HeiuNG 1.1.x clients can upgrade in-place.
 legacy=stage/"HeiuNG"
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
-             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","air_secret.py","README.md","requirements.txt","hanoi.png","defaults.ini"):
+             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","README.md","requirements.txt","hanoi.png","logo.png","cover.png","defaults.ini"):
     copy(app/name,legacy/name)
 copy(app/"Kenamic.ico",legacy/"HeiuNG.ico")
+shutil.copytree(app/"licenses",legacy/"licenses")
 for name in ("manifest.json","bridge.js","read.js"):
     copy(app/"extension"/name,legacy/"extension"/name)
 copy(app/"runtime/pythonw.exe",legacy/"runtime/pythonw.exe")

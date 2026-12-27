@@ -28,14 +28,14 @@ def make_shortcut(dest,path):
     lnk.SetDescription("Kenamic")
     lnk.QueryInterface(IPersistFile).Save(str(path),True)
 
-def install(dest,folders,history,startup,desktop):
+def install(dest,folders,history,startup,desktop,offline=False):
     if dest.exists() and not (dest/"island.py").is_file() and any(dest.iterdir()):
         raise OSError("Thư mục đích đang chứa dữ liệu khác. Hãy kiểm tra "+str(dest))
     dest.mkdir(parents=True,exist_ok=True)
     for sub in ("runtime",".deps","extension","licenses"):
         shutil.copytree(SRC/sub,dest/sub,dirs_exist_ok=True,ignore=shutil.ignore_patterns("__pycache__","*.pyc"))
     for path in SRC.iterdir():
-        if path.is_file() and path.name not in ("installer.py","verify.py"):
+        if path.is_file() and path.name not in ("installer.py","verify.py","preferences.ini",".iqair_key","air_secret.py","air_cache.json"):
             shutil.copy2(path,dest/path.name)
     (dest/"lyrics").mkdir(exist_ok=True)
     config=dest/"preferences.ini"
@@ -43,6 +43,9 @@ def install(dest,folders,history,startup,desktop):
         shutil.copyfile(dest/"defaults.ini",config)
     settings=QSettings(str(config),QSettings.IniFormat)
     settings.setValue("history",history)
+    if offline:
+        settings.setValue("checkUpdates",False)
+        settings.setValue("location_consent","deny")
     settings.sync()
     if settings.status()!=QSettings.NoError:
         raise OSError("Không thể lưu tùy chỉnh.")
@@ -61,10 +64,12 @@ def install(dest,folders,history,startup,desktop):
 def running():
     k=ctypes.windll.kernel32
     k.OpenMutexW.restype=ctypes.c_void_p
-    handle=k.OpenMutexW(0x100000,False,"Local\\KenamicIslandPlayer_V1")
-    if handle:
-        k.CloseHandle(ctypes.c_void_p(handle))
-    return bool(handle)
+    for name in ("Local\\KenamicIslandPlayer_V1","Local\\HeiuNGIslandPlayer_V1"):
+        handle=k.OpenMutexW(0x100000,False,name)
+        if handle:
+            k.CloseHandle(ctypes.c_void_p(handle))
+            return True
+    return False
 
 class Setup(QDialog):
     def __init__(self):
@@ -122,6 +127,10 @@ class Setup(QDialog):
         settings=QSettings(str(pref if pref.exists() else SRC/"defaults.ini"),QSettings.IniFormat)
         self.history=option("Bật lịch sử Clipboard trong RAM",settings.value("history",False,type=bool))
         self.info=label("Lưu tối đa 20 bản sao mới trong 30 phút trên máy này. Bỏ chọn nếu bạn thường sao chép thông tin nhạy cảm.","sub")
+        self.offline=option("Tắt kiểm tra cập nhật nền và định vị IQAir",False)
+        self.privacy=QPushButton("Xem chính sách quyền riêng tư")
+        self.privacy.clicked.connect(self.show_privacy)
+        layout.addWidget(self.privacy)
         self.installpath=label(str(TARGET),"sub")
         buttons=QHBoxLayout()
         self.cancel=QPushButton("Hủy")
@@ -133,6 +142,17 @@ class Setup(QDialog):
         buttons.addWidget(self.go,1)
         layout.addLayout(buttons)
         self.finished_install=False
+
+    def show_privacy(self):
+        from PySide6.QtWidgets import QTextBrowser
+        dialog=QDialog(self)
+        dialog.setWindowTitle("Quyền riêng tư của Kenamic")
+        view=QTextBrowser(dialog)
+        view.setOpenExternalLinks(True)
+        view.setMarkdown((SRC/"licenses/PRIVACY.md").read_text(encoding="utf-8-sig"))
+        QVBoxLayout(dialog).addWidget(view)
+        dialog.resize(540,460)
+        dialog.exec()
 
     def run(self):
         if self.finished_install:
@@ -147,7 +167,7 @@ class Setup(QDialog):
         try:
             shell=cc.CreateObject("WScript.Shell",dynamic=True)
             folders={k:Path(shell.SpecialFolders.Item(k)) for k in ("Startup","Desktop","Programs")}
-            install(TARGET,folders,self.history.isChecked(),self.startup.isChecked(),self.desktop.isChecked())
+            install(TARGET,folders,self.history.isChecked(),self.startup.isChecked(),self.desktop.isChecked(),self.offline.isChecked())
             launch=subprocess.Popen([str(TARGET/"runtime/pythonw.exe"),"-B",str(TARGET/"island.py")],cwd=TARGET)
             try:
                 launch.wait(timeout=1.5)
@@ -161,7 +181,7 @@ class Setup(QDialog):
             self.go.setText("Thử lại")
             return
         self.finished_install=True
-        for field in (self.startup,self.desktop,self.history):
+        for field in (self.startup,self.desktop,self.history,self.offline,self.privacy):
             field.hide()
         self.head.setText("Đã cài Kenamic")
         self.note.setText("Nếu có ô thời tiết, hãy tắt Widgets trong cài đặt thanh tác vụ. Đặt các biểu tượng ở giữa để chừa chỗ bên trái.")
