@@ -32,7 +32,7 @@ from PySide6.QtGui import QIcon,QCursor,QImageReader,QImage,QPixmapCache
 from scenes import *
 from controls import player
 from media import Media, Track, Sound, matching
-from desktop import Dock,fullscreen,on_top,above_tray,animations,taskbar_light
+from desktop import Dock,TrayWatch,fullscreen,on_top,above_tray,animations,taskbar_light
 from extras import Mixer,SleepTimer,ContextMenu,anchor,pin,restore,limit
 from hub import Hub
 from air import draw_weather_icon, aqi_meta
@@ -267,6 +267,11 @@ class Island(Surface):
         self.layout_watch.setInterval(3000)
         self.layout_watch.timeout.connect(self.check_layout)
         self._z_check=0
+        self._z_guard_steps=()
+        self._z_guard_timer=QTimer(self)
+        self._z_guard_timer.setSingleShot(True)
+        self._z_guard_timer.timeout.connect(self._z_guard_step)
+        self.tray_watch=TrayWatch(self.on_shell_event)
         self.mixer=None
         self.context_menu=None
         self.sleep=SleepTimer(self)
@@ -303,6 +308,7 @@ class Island(Surface):
         self.media.start()
         self.hub.start()
         self.dock.start()
+        self.tray_watch.start()
         self.layout_watch.start()
         self.timer.start(125)
         try:
@@ -323,6 +329,35 @@ class Island(Surface):
         self.hub._veil_key=None
         self.sync_theme()
 
+    def _raise_with_popups(self):
+        on_top(self)
+        if self.card.isVisible():
+            on_top(self.card)
+        if self.context_menu and self.context_menu.isVisible():
+            on_top(self.context_menu)
+
+    def _arm_z_guard(self):
+        self._z_guard_steps=(16,48,110)
+        self._z_guard_timer.start(self._z_guard_steps[0])
+        self._z_guard_steps=self._z_guard_steps[1:]
+
+    def _z_guard_step(self):
+        if self.docked and self.isVisible() and not above_tray(self) and not fullscreen():
+            self._raise_with_popups()
+        if self._z_guard_steps:
+            nxt=self._z_guard_steps[0]
+            self._z_guard_steps=self._z_guard_steps[1:]
+            self._z_guard_timer.start(nxt)
+
+    def on_shell_event(self,ev):
+        if self.docked and self.isVisible():
+            if not above_tray(self) and not fullscreen():
+                self._raise_with_popups()
+            if ev in (0x0003,0x0014,0x0015,0x0016,0x0017,0x8004):
+                self._arm_z_guard()
+        elif not self.isVisible() and self.dock_rect and ev==0x0003 and not fullscreen():
+            self.place(*self.dock_rect)
+
     def nativeEvent(self,eventType,message):
         if eventType==b"windows_generic_MSG" and message:
             try:
@@ -330,12 +365,16 @@ class Island(Surface):
                 msg=W.MSG.from_address(int(message))
                 if msg.message in (0x001A,0x031A,0x0320):
                     QTimer.singleShot(80,self.sync_appearance)
+                elif msg.message==0x0047 and self.docked and self.isVisible():
+                    if not above_tray(self) and not fullscreen():
+                        self._raise_with_popups()
             except Exception:
                 pass
         return super().nativeEvent(eventType,message)
 
     def check_layout(self):
         self.sync_appearance()
+        self.tray_watch.refresh_tray()
         # Explorer can be late, unavailable or blocked in UI Automation.
         if self.last_layout is None or now()-self.last_layout>6:
             self.place(0,0,0)
@@ -350,12 +389,15 @@ class Island(Surface):
             if fullscreen():
                 self.hide()
                 self.card.hide()
-                self._z_check=now_t+.5
+                self._z_check=now_t+.35
                 return
-            on_top(self)
-            self._z_check=now_t+(.25 if above_tray(self) else .5)
+            self._raise_with_popups()
+            if not above_tray(self):
+                self._z_check=now_t+.35
+            else:
+                self._z_check=0
         else:
-            self._z_check=now_t+.25
+            self._z_check=0
 
     def reveal(self):
         if self.hub.panel and self.hub.panel.isVisible():
@@ -379,7 +421,9 @@ class Island(Surface):
             wanted=self.hub.event_width() if self.hub.event else (340 if self.track.title else self.idle_width(True))
         else:
             wanted=334 if self.track.title or self.hub.event else self.idle_width(False)
-        self.resize(min(wanted,getattr(self,"room",216)),self.height())
+        target_w=min(wanted,getattr(self,"room",216))
+        if target_w!=self.width():
+            self.resize(target_w,self.height())
         if self.floating and self.press is None:
             restore(self)
 
@@ -396,7 +440,9 @@ class Island(Surface):
         if self.floating:
             self.docked=False
             self.room=334
-            self.resize(334 if self.track.title or self.hub.event else self.idle_width(False),38)
+            target_w=334 if self.track.title or self.hub.event else self.idle_width(False)
+            if self.width()!=target_w or self.height()!=38:
+                self.resize(target_w,38)
             screen=restore(self)
             if screen==QApplication.primaryScreen() and fullscreen():
                 self.hide()
@@ -404,7 +450,9 @@ class Island(Surface):
                 return
             if not self.isVisible():
                 self.show()
-            on_top(self)
+                on_top(self)
+            elif not above_tray(self):
+                on_top(self)
             return
         screen=QApplication.primaryScreen()
         dpr=screen.devicePixelRatio()
@@ -1015,6 +1063,7 @@ def main():
     logging.getLogger("startup").info("Kenamic ready, tray available: %s",QSystemTrayIcon.isSystemTrayAvailable())
     sys.excepthook=lambda *args: logging.error("Kenamic exception",exc_info=args)
     app.exec()
+    bar.tray_watch.stop()
     bar.hub.stop()
     bar.dock.stopping=bar.media.stopping=True
     bar.sound.close()

@@ -8,6 +8,7 @@ import wincom
 from PySide6.QtCore import QObject,Signal
 
 user=C.windll.user32
+dwmapi=C.windll.dwmapi
 user.GetForegroundWindow.restype=W.HWND
 user.FindWindowW.restype=W.HWND
 user.GetWindowRect.argtypes=[W.HWND,C.POINTER(W.RECT)]
@@ -15,9 +16,28 @@ user.SetWindowPos.argtypes=[W.HWND,W.HWND,C.c_int,C.c_int,C.c_int,C.c_int,W.UINT
 user.GetClassNameW.argtypes=[W.HWND,W.LPWSTR,C.c_int]
 user.GetWindow.argtypes=[W.HWND,W.UINT]
 user.GetWindow.restype=W.HWND
+user.IsWindowVisible.argtypes=[W.HWND]
+user.IsWindowVisible.restype=W.BOOL
+user.GetWindowThreadProcessId.argtypes=[W.HWND,C.POINTER(W.DWORD)]
+user.GetWindowThreadProcessId.restype=W.DWORD
+user.SetWinEventHook.restype=W.HANDLE
+user.SetWinEventHook.argtypes=[W.DWORD,W.DWORD,W.HMODULE,C.c_void_p,W.DWORD,W.DWORD,W.DWORD]
+user.UnhookWinEvent.argtypes=[W.HANDLE]
+dwmapi.DwmGetWindowAttribute.argtypes=[W.HWND,W.DWORD,C.c_void_p,W.DWORD]
+dwmapi.DwmGetWindowAttribute.restype=C.c_long
+
+_WINEVENTPROC=C.WINFUNCTYPE(None,W.HANDLE,W.DWORD,W.HWND,W.LONG,W.LONG,W.DWORD,W.DWORD)
+_SHELL_CLASSES=(
+    "WorkerW","Progman","Shell_TrayWnd","Shell_SecondaryTrayWnd",
+    "Windows.UI.Core.CoreWindow","XamlExplorerHostIslandWindow",
+    "MultitaskingViewFrame","TaskSwitcherWnd","ForegroundStaging",
+    "ApplicationManager_DesktopShellWindow","NotifyIconOverflowWindow",
+    "TopLevelWindowForOverflowXamlIsland","LivePreview",
+)
 
 def on_top(widget):
-    user.SetWindowPos(int(widget.winId()), -1,0,0,0,0,0x13)
+    # SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER
+    user.SetWindowPos(int(widget.winId()), -1,0,0,0,0,0x0213)
 
 def above_tray(widget):
     tray=user.FindWindowW("Shell_TrayWnd",None)
@@ -40,14 +60,88 @@ def bounds(hwnd):
     user.GetWindowRect(hwnd,C.byref(r))
     return r
 
+def _cloaked(hwnd):
+    flag=W.DWORD()
+    return dwmapi.DwmGetWindowAttribute(hwnd,14,C.byref(flag),C.sizeof(flag))==0 and bool(flag.value)
+
+def _visible_rect(hwnd):
+    r=W.RECT()
+    if dwmapi.DwmGetWindowAttribute(hwnd,9,C.byref(r),C.sizeof(r))==0 and r.right>r.left and r.bottom>r.top:
+        return r
+    return bounds(hwnd)
+
 def fullscreen():
     hwnd=user.GetForegroundWindow()
-    r=bounds(hwnd)
+    if not hwnd or not user.IsWindowVisible(hwnd) or _cloaked(hwnd):
+        return False
     name=C.create_unicode_buffer(128)
     user.GetClassNameW(hwnd,name,128)
+    if name.value in _SHELL_CLASSES:
+        return False
+    r=_visible_rect(hwnd)
     return (r.left<=0 and r.top<=0 and r.bottom>=user.GetSystemMetrics(1) and
-            r.right>=user.GetSystemMetrics(0) and name.value not in
-            ('WorkerW','Progman','Shell_TrayWnd','Windows.UI.Core.CoreWindow'))
+            r.right>=user.GetSystemMetrics(0))
+
+class TrayWatch:
+    """Out-of-context WinEvent hooks for instant Z-order recovery on app switches."""
+    def __init__(self, callback):
+        self.callback=callback
+        self._cb=_WINEVENTPROC(self._dispatch)
+        self._global_hooks=[]
+        self._tray_hooks=[]
+        self._tray_key=None
+
+    def _dispatch(self, hook, ev, hwnd, id_obj, id_child, tid, ms):
+        if id_obj!=0: # OBJID_WINDOW only
+            return
+        try:
+            self.callback(int(ev))
+        except Exception:
+            pass
+
+    def start(self):
+        if self._global_hooks:
+            self.refresh_tray()
+            return
+        flags=0x0002 # WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS
+        for ev_min, ev_max in ((0x0003,0x0003),(0x0014,0x0015),(0x0016,0x0017)):
+            h=user.SetWinEventHook(ev_min,ev_max,None,self._cb,0,0,flags)
+            if h:
+                self._global_hooks.append(h)
+        self.refresh_tray()
+
+    def _unhook(self, handles):
+        for h in handles:
+            try:
+                user.UnhookWinEvent(h)
+            except Exception:
+                pass
+        handles.clear()
+
+    def refresh_tray(self):
+        tray=user.FindWindowW("Shell_TrayWnd",None)
+        if not tray:
+            if self._tray_hooks:
+                self._unhook(self._tray_hooks)
+                self._tray_key=None
+            return
+        pid=W.DWORD()
+        tid=user.GetWindowThreadProcessId(tray,C.byref(pid))
+        key=(int(pid.value),int(tid))
+        if key==self._tray_key and self._tray_hooks:
+            return
+        self._unhook(self._tray_hooks)
+        self._tray_key=key
+        flags=0x0002
+        for ev in (0x8004,0x800B):
+            h=user.SetWinEventHook(ev,ev,None,self._cb,pid.value,tid,flags)
+            if h:
+                self._tray_hooks.append(h)
+
+    def stop(self):
+        self._unhook(self._tray_hooks)
+        self._unhook(self._global_hooks)
+        self._tray_key=None
 
 def animations():
     flag=W.BOOL()

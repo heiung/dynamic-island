@@ -130,3 +130,51 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
     assert emitted[9] == (0, 0, 0), f"Expected fallback on 3rd miss, got {emitted[9]}"
     assert find_idx["i"] == 4, f"Expected 4 UIA lookups (ticks 0,3,6,9), got {find_idx['i']}"
     print("Dock per-tick emit and transient UIA miss tolerance OK")
+
+    # Regression: hardened fullscreen() ignores Alt+Tab/shell overlays, cloaked/invisible windows and maximized DWM borders
+    def _rect(l, t, r, b):
+        return SimpleNamespace(left=l, top=t, right=r, bottom=b)
+    def _check_fs(cls_name, vis_rect, visible=True, cloaked=False):
+        class _Buf:
+            value = cls_name
+        fake_u = SimpleNamespace(
+            GetForegroundWindow=lambda: 999,
+            IsWindowVisible=lambda h: visible,
+            GetClassNameW=lambda h, buf, n: None,
+            GetSystemMetrics=lambda i: 1920 if i == 0 else 1080,
+        )
+        with (patch.object(desktop, "user", fake_u),
+              patch.object(desktop.C, "create_unicode_buffer", lambda n: _Buf()),
+              patch.object(desktop, "_cloaked", return_value=cloaked),
+              patch.object(desktop, "_visible_rect", return_value=vis_rect)):
+            return desktop.fullscreen()
+    for shell_cls in ("XamlExplorerHostIslandWindow", "TaskSwitcherWnd", "MultitaskingViewFrame", "ForegroundStaging", "Shell_TrayWnd"):
+        assert not _check_fs(shell_cls, _rect(0, 0, 1920, 1080)), shell_cls
+    assert not _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1080), visible=False)
+    assert not _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1080), cloaked=True)
+    assert not _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1020))  # maximized above taskbar
+    assert _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1080))
+    print("Hardened fullscreen() overlay/cloak/maximized checks OK")
+
+    # Regression: TrayWatch clean start/refresh/stop and 0ms on_shell_event recovery
+    tw = island.TrayWatch(lambda ev: None)
+    tw.start()
+    assert tw._global_hooks, "Expected global WinEvent hooks installed"
+    tw.refresh_tray()
+    tw.stop()
+    assert not tw._global_hooks and not tw._tray_hooks
+    raised.clear()
+    bar.place(*valid)
+    bar.docked = True
+    full.return_value = False
+    with patch("island.above_tray", return_value=False), patch("island.on_top", side_effect=raised.append):
+        bar.on_shell_event(0x0003)
+        assert raised == [bar] and bar._z_guard_timer.isActive()
+    bar._z_guard_timer.stop()
+    bar.hide()
+    full.return_value = False
+    with patch.object(bar, "place", side_effect=lambda *a: raised.append(("place", a))):
+        raised.clear()
+        bar.on_shell_event(0x0003)
+        assert raised == [("place", valid)]
+    print("TrayWatch lifecycle and 0ms shell-event recovery OK")
