@@ -313,16 +313,28 @@ print("Verified signed release:", info["version"])
         [IO.File]::WriteAllText($inventoryPath, (($invSorted -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
 
         Write-Host '[6/6] Creating shortcuts (Start Menu, Desktop, Startup, Uninstall) and launching...'
-        $shell = New-Object -ComObject WScript.Shell
-        $mainLnk = Join-Path $dest 'Kenamic.lnk'
-        $lnk = $shell.CreateShortcut($mainLnk)
-        $lnk.TargetPath = $pythonw
-        $lnk.Arguments = '-B "' + (Join-Path $dest 'island.py') + '"'
-        $lnk.WorkingDirectory = $dest
-        $lnk.IconLocation = (Join-Path $dest 'Kenamic.ico') + ',0'
-        $lnk.Description = 'Kenamic'
-        $lnk.Save()
+        # Use uninstall.make_shortcut (IShellLinkW/IPersistFile) so Unicode shortcut filenames work on all locales.
+        $lnkScript = Join-Path $tempDir 'make_links.py'
+        @'
+import os, pathlib, sys
+dest = pathlib.Path(os.environ["KENAMIC_DEST"])
+sys.path[:0] = [str(dest), str(dest / ".deps")]
+import uninstall
+uninstall.make_shortcut(dest, dest / "Kenamic.lnk", "island.py")
+uninstall.make_shortcut(dest, dest / uninstall.REMOVE_LINK, "uninstall.py")
+'@ | Set-Content -LiteralPath $lnkScript -Encoding Ascii
+        $prevDest = $env:KENAMIC_DEST
+        try {
+            $env:KENAMIC_DEST = $dest
+            & $python -B $lnkScript
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Failed to create Unicode shortcuts.'
+            }
+        } finally {
+            $env:KENAMIC_DEST = $prevDest
+        }
 
+        $mainLnk = Join-Path $dest 'Kenamic.lnk'
         foreach ($folder in @($programsDir, $startupDir, $desktopDir)) {
             if (-not (Test-Path -LiteralPath $folder)) {
                 New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -332,13 +344,6 @@ print("Verified signed release:", info["version"])
 
         $removeName = "G$([char]0x1EE1) c$([char]0x00E0)i $([char]0x0111)$([char]0x1EB7)t Kenamic.lnk"
         $removeLnk = Join-Path $dest $removeName
-        $ulnk = $shell.CreateShortcut($removeLnk)
-        $ulnk.TargetPath = $pythonw
-        $ulnk.Arguments = '-B "' + (Join-Path $dest 'uninstall.py') + '"'
-        $ulnk.WorkingDirectory = $dest
-        $ulnk.IconLocation = (Join-Path $dest 'Kenamic.ico') + ',0'
-        $ulnk.Description = 'Kenamic Uninstall'
-        $ulnk.Save()
         Copy-Item -LiteralPath $removeLnk -Destination (Join-Path $programsDir $removeName) -Force
 
         $launchArgs = '-B "' + (Join-Path $dest 'island.py') + '"'
