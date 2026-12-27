@@ -78,7 +78,7 @@ def test_signed(td):
         body = core.receive(stream, info, lambda pct: None)
     core.unpack(body, td/"unpacked")
     assert (td/"unpacked/updater.py").read_text(encoding="utf8") == (root/"updater.py").read_text(encoding="utf8")
-    for name in ("wincom.py", "uninstall.py", "Kenamic.ico", "licenses/package-files.txt"):
+    for name in ("wincom.py", "uninstall.py", "Kenamic.ico", "licenses/package-files.txt", "air_secret.py"):
         assert (td/"unpacked"/name).is_file()
     assert not (td/"unpacked/preferences.ini").exists()
     with zipfile.ZipFile(io.BytesIO(body)) as z:
@@ -91,7 +91,8 @@ def test_signed(td):
         for name in ("island.py", "air.py"):
             assert z.read("Kenamic/"+name).replace(b"\r\n", b"\n") == (root/name).read_bytes().replace(b"\r\n", b"\n")
         assert not any(n.startswith("HeiuNG/") for n in names)
-        assert not any(n.endswith(("air_secret.py", ".iqair_key")) for n in names)
+        assert "Kenamic/air_secret.py" in names
+        assert not any(n.endswith(".iqair_key") for n in names)
     body[0] ^= 1
     reject(lambda: core.validate(body, info))
     reject(lambda: core.receive(io.BytesIO(b"partial"), info, lambda pct: None))

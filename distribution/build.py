@@ -1,6 +1,6 @@
 """Build a local offline distribution from the project's installed Python and .deps."""
 from pathlib import Path
-import sys, shutil, zipfile, tempfile
+import os, sys, shutil, zipfile, tempfile
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
@@ -72,6 +72,13 @@ for path in DEPS.rglob("*"):
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
              "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","wincom.py","windows_http.py","requirements.txt"):
     copy(ROOT/name,app/name)
+iqair_key=os.environ.get("IQAIR_API_KEY","").strip()
+if not iqair_key and (ROOT/".iqair_key").is_file():
+    iqair_key=(ROOT/".iqair_key").read_text(encoding="utf-8").strip()
+if iqair_key:
+    text(app/"air_secret.py",f"IQAIR_API_KEY = {iqair_key!r}\n")
+elif os.environ.get("KENAMIC_ALLOW_NO_IQAIR_KEY")!="1":
+    raise SystemExit("Missing IQAIR_API_KEY or .iqair_key")
 for name in ("LICENSE","PRIVACY.md","CODE_SIGNING.md"):
     copy(ROOT/name,app/"licenses"/name)
 for name in ("manifest.json","bridge.js","read.js"):

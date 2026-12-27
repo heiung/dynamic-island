@@ -81,7 +81,12 @@ else:
     import threading
     assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (windows_http,wincom,PySide6,island,air,winrt.windows.media.control,winrt.windows.devices.geolocation))
     assert not any(name in sys.modules for name in ("comtypes","pycaw","psutil"))
-    assert not air.api_key()
+    if (source/"air_secret.py").is_file():
+        assert bool(air.api_key()), "Bundled IQAir API key unreadable"
+    elif os.environ.get("KENAMIC_ALLOW_NO_IQAIR_KEY") == "1":
+        assert not air.api_key()
+    else:
+        raise AssertionError("Bundled air_secret.py missing")
     # The local caption transport must still work without an OpenSSL dependency.
     async def verify_captions():
         import media, json

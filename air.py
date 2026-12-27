@@ -51,8 +51,17 @@ def api_key():
     try:
         path = ROOT / ".iqair_key"
         if path.is_file():
-            return path.read_text(encoding="utf-8").strip()
+            val = path.read_text(encoding="utf-8").strip()
+            if val:
+                return val
     except OSError:
+        pass
+    try:
+        import air_secret
+        val = str(getattr(air_secret, "IQAIR_API_KEY", "")).strip()
+        if val:
+            return val
+    except ImportError:
         pass
     return ""
 
@@ -838,6 +847,6 @@ class LocationConsentOverlay(QWidget):
         p.drawText(
             R(42, 216, 314, 62),
             Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
-            "Nếu bạn đã đặt khóa IQAIR_API_KEY, Kenamic sẽ gửi tọa độ Windows đến IQAir để lấy thời tiết và AQI mỗi giờ. Bạn có thể tắt định vị trong menu chuột phải.",
+            "Kenamic dùng định vị GPS của Windows gửi tọa độ đến IQAir để tự động cập nhật thời tiết và AQI mỗi giờ lúc xx:05. Bạn có thể tắt định vị trong menu chuột phải.",
         )
         p.end()

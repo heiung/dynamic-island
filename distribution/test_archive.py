@@ -11,7 +11,10 @@ with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cà
         # Git can check out the same text with LF or CRLF on different Windows machines.
         assert z.read(name).replace(b"\r\n", b"\n") == path.read_bytes().replace(b"\r\n", b"\n"), name
     print(len(names),"files, longest relative path",max(map(len,names)),flush=True)
-    assert not any(n.endswith((".log",".lnk",".pyc","preferences.ini",".iqair_key","air_secret.py","air_cache.json")) for n in names)
+    assert not any(n.endswith((".log",".lnk",".pyc","preferences.ini",".iqair_key","air_cache.json")) for n in names)
+    allow_no_key = os.environ.get("KENAMIC_ALLOW_NO_IQAIR_KEY") == "1"
+    if not allow_no_key:
+        assert "Kenamic/air_secret.py" in names
     for name in ("LICENSE", "PRIVACY.md", "CODE_SIGNING.md"):
         check_text(f"Kenamic/licenses/{name}",root/name)
     assert not any(n.startswith("HeiuNG/") or n == "HeiuNG" for n in names)
@@ -56,6 +59,10 @@ with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cà
     env["PATH"]=env["SYSTEMROOT"]+"\\System32;"+env["SYSTEMROOT"]
     for name in ("PYTHONPATH","PYTHONHOME","QT_PLUGIN_PATH","QT_QPA_PLATFORM_PLUGIN_PATH","IQAIR_API_KEY"):
         env.pop(name,None)
+    if allow_no_key:
+        env["KENAMIC_ALLOW_NO_IQAIR_KEY"]="1"
+    else:
+        env.pop("KENAMIC_ALLOW_NO_IQAIR_KEY",None)
     if "--ci" in sys.argv:
         env["KENAMIC_TEST_NO_HARDWARE"]="1"
     subprocess.run([app/"runtime/python.exe","-B",app/"verify.py"],cwd=base,env=env,check=True,timeout=120)

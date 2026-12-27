@@ -67,7 +67,7 @@ Tệp đầu ra là `dist/Kenamic-Windows11-x64.zip`. Xem [quy trình phát hàn
 
 ## Thời tiết và chất lượng không khí
 
-Từ 1.4.0, hãy đặt biến môi trường người dùng `IQAIR_API_KEY` bằng khóa IQAir của bạn rồi mở lại Kenamic. Bạn cũng có thể lưu khóa dưới dạng văn bản trong tệp `.iqair_key` bên cạnh `island.py` trên máy cá nhân. Không chia sẻ tệp này. Mở thẻ Không khí và cho phép định vị để gửi tọa độ đến IQAir. Bấm chuột phải → **Tắt định vị IQAir** để ngừng tra cứu và xóa bộ nhớ đệm. Các tính năng khác hoạt động khi không có khóa.
+Từ 1.4.4, gói phát hành ZIP đã tích hợp sẵn khóa IQAir dùng chung để thẻ Không khí hoạt động ngay sau khi bạn cho phép định vị. Bạn vẫn có thể đặt biến môi trường người dùng `IQAIR_API_KEY` hoặc lưu khóa trong tệp `.iqair_key` bên cạnh `island.py` để ghi đè (hoặc khi chạy từ mã nguồn). Không chia sẻ tệp `.iqair_key`. Bấm chuột phải → **Tắt định vị IQAir** để ngừng tra cứu và xóa bộ nhớ đệm. Các tính năng khác hoạt động khi không có khóa.
 
 ## Cập nhật
 
