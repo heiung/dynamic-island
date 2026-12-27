@@ -1,0 +1,130 @@
+"""Exercise the update panel, signature, file replacement and rollback in isolation."""
+import base64
+import hashlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import zipfile
+from unittest.mock import patch
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root))
+import update_core as core
+from island import Island, QApplication, QSettings, Qt
+from hub import Panel
+from PySide6.QtTest import QTest
+
+
+def reject(fn):
+    try:
+        fn()
+    except ValueError:
+        return
+    raise AssertionError("Invalid input accepted")
+
+
+def test_files(td):
+    assert core.version("1.10.0") > core.version("1.9.0")
+    for bad in ("1.0", "2.0.0/../", "-1.0.0", "01.2.3"):
+        reject(lambda: core.version(bad))
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("HeiuNG/../outside", "stop")
+    reject(lambda: core.unpack(archive.getvalue(), td/"unsafe"))
+    assert not (td/"outside").exists()
+    job = td/"job"
+    pending = job/"incoming"
+    pending.mkdir(parents=True)
+    dest = td/"install"
+    dest.mkdir()
+    (dest/"preferences.ini").write_bytes(b"prefs")
+    (dest/"island.py").write_bytes(b"old")
+    def stage():
+        (pending/"island.py").write_bytes(b"new")
+        (pending/"updater.py").write_bytes(b"added")
+    stage()
+    def fail():
+        assert (dest/"island.py").read_bytes() == b"new"
+        raise RuntimeError()
+    try:
+        core.replace_files(dest, job, fail)
+    except RuntimeError:
+        pass
+    assert (dest/"island.py").read_bytes() == b"old" and not (dest/"updater.py").exists()
+    stage()
+    core.replace_files(dest, job, lambda: None)
+    assert (dest/"island.py").read_bytes() == b"new" and (dest/"preferences.ini").read_bytes() == b"prefs"
+    print("Version, path validation, rollback and upgrade OK")
+
+
+def test_signed(td):
+    raw = (root/"dist/update.json").read_bytes()
+    info = core.manifest(raw)
+    assert info["version"] == core.VERSION
+    bad = json.loads(raw)
+    bad["payload"] = base64.b64encode(base64.b64decode(bad["payload"]) + b" ").decode()
+    reject(lambda: core.manifest(json.dumps(bad)))
+    exe = (root/"dist/HeiuNG-Setup.exe").read_bytes()
+    assert hashlib.sha256(exe).hexdigest() == info["setupSha256"]
+    with (root/"dist"/core.ARCHIVE).open("rb") as stream:
+        body = core.receive(stream, info, lambda pct: None)
+    core.unpack(body, td/"unpacked")
+    assert (td/"unpacked/updater.py").read_bytes() == (root/"updater.py").read_bytes()
+    assert not (td/"unpacked/preferences.ini").exists()
+    body[0] ^= 1
+    reject(lambda: core.validate(body, info))
+    reject(lambda: core.receive(io.BytesIO(b"partial"), info, lambda pct: None))
+    print("Signature, SHA-256, truncation, tampering and full extraction OK")
+
+
+def test_ui(td):
+    app = QApplication([])
+    bar = Island()
+    bar.settings = QSettings(str(td/"preferences.ini"), QSettings.IniFormat)
+    bar.theme = 3
+    h = bar.hub
+    u = h.updates
+    panel = h.panel = Panel(h)
+    h.data = dict(power=(84,True))
+    panel.sync()
+    page = panel.update_page
+    panel.show()
+    def click(button):
+        QTest.mouseClick(button, Qt.LeftButton, pos=button.rect().center())
+        QTest.qWait(250)
+    info = dict(version="1.2.0", notes="• Thêm cảnh phố đêm Hà Nội\n• Cải thiện chuyển động trên Taskbar", size=31000000)
+    with patch.object(core, "installed", return_value=True), patch.object(core, "latest", return_value=(info, b"demo")):
+        click(panel.tabs[3])
+        assert panel.pages.currentIndex() == 3 and u.phase == "available"
+        assert page.silent.isEnabled() and not page.silent.isChecked()
+        click(page.silent)
+        assert bar.settings.value("autoInstall", type=bool)
+        click(page.auto)
+        assert not page.silent.isEnabled() and not page.silent.isChecked()
+        click(page.auto)
+        panel.grab().save(str(root/"tests/available.png"))
+        with patch.object(u, "work") as work:
+            click(page.action)
+            assert work.called and u.phase == "downloading"
+            u.advance(64)
+            panel.grab().save(str(root/"tests/downloading.png"))
+            bar.resize(334,38)
+            bar.grab().save(str(root/"tests/update-island.png"))
+            assert h.event[0] == "update" and not page.action.isEnabled()
+        u.finish("failed", "Không thể tải xuống")
+        assert page.action.isEnabled()
+        info["version"] = core.VERSION
+        click(page.action)
+        assert u.phase == "current"
+        panel.grab().save(str(root/"tests/current.png"))
+    print("Update panel, toggles, progress, error and retry OK")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    td = Path(tmp)
+    test_files(td)
+    if "--signed" in sys.argv:
+        test_signed(td)
+    test_ui(td)

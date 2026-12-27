@@ -23,8 +23,9 @@ SỬ DỤNG
 • Rê chuột để mở bảng nhạc. Nhấn nút chuột giữa để mở Tiện ích.
 • Chuột phải để chọn mùa, bộ trộn âm thanh, lời, hẹn giờ, vị trí hoặc thoát.
 • Xem hướng dẫn đầy đủ trong HeiuNG\README.md.
-• Lịch sử Clipboard là tùy chọn. Bản cài giữ lựa chọn bật của máy nguồn,
-  bạn có thể bỏ chọn trước khi cài. Không có nội dung đã sao chép, thông báo,
+• Mở thẻ Cập nhật để kiểm tra và cài phiên bản mới từ GitHub.
+• Lịch sử Clipboard là tùy chọn, mặc định tắt khi cài mới.
+  Không có nội dung đã sao chép, thông báo,
   dữ liệu tài khoản, tệp lời riêng hoặc nhật ký máy nguồn trong gói.
 • Độ sáng, micro, pin tai nghe và trả lời thông báo phụ thuộc thiết bị, ứng dụng
   và tính năng Windows hỗ trợ. Không tự gửi tin nhắn.

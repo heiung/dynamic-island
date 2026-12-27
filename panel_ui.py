@@ -112,11 +112,11 @@ class Tabs(QWidget):
         self.pos_anim=0.
         self.motion=tween(self)
         self.buttons=[]
-        for i,name in enumerate(("Thiết bị","Pomodoro","Clipboard")):
+        for i,name in enumerate(("Thiết bị","Pomodoro","Clipboard","Cập nhật")):
             button=QPushButton(name,self)
             button.setCheckable(True)
             init(button,name)
-            button.setGeometry(3+120*i,3,120,32)
+            button.setGeometry(3+90*i,3,90,32)
             button.clicked.connect(lambda checked=False,i=i:owner.tab(i))
             button.setStyleSheet("""QPushButton{background:transparent;border:0;color:#b1bcce;font:600 13px 'Segoe UI';}
             QPushButton:checked,QPushButton:hover{color:white;}
@@ -126,8 +126,8 @@ class Tabs(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         box(p,R(0,0,366,38),14,color("#000000",.29))
-        x=3+120*self.pos_anim
-        box(p,R(x+.5,3.5,119,31),11,color("#ffffff",.15),color(WHITE,.09))
+        x=3+90*self.pos_anim
+        box(p,R(x+.5,3.5,89,31),11,color("#ffffff",.15),color(WHITE,.09))
         p.end()
 
 class Toggle(QCheckBox):
@@ -147,6 +147,8 @@ class Toggle(QCheckBox):
 
     def paintEvent(self,event):
         p=painter(self)
+        if not self.isEnabled():
+            p.setOpacity(.48)
         if hover(self):
             box(p,R(1,1,364,45),13,color(WHITE,.045))
         glyph(p,self.icon_id,24,23.5,17,"#88bbff")

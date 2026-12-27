@@ -60,7 +60,7 @@ for path in DEPS.rglob("*"):
         continue
     copy(path,app/".deps"/rel)
 
-for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py",
+for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
              "hardware.py","hub.py","panel_ui.py","lyrics.py","HeiuNG.ico","requirements.txt","hanoi.png"):
     copy(ROOT/name,app/name)
 for name in ("manifest.json","bridge.js","read.js"):
@@ -76,11 +76,7 @@ Qt for Python source https://code.qt.io/cgit/pyside/pyside-setup.git/?h=v6.12.1
 Python 3.14.7 license is in runtime/LICENSE.txt.
 See .deps/*.dist-info for component metadata and licenses. See requirements.txt for versions.
 """)
-settings=ROOT/"preferences.ini"
-config=settings.read_text(encoding="utf-8-sig").splitlines() if settings.is_file() else ["theme=1","history=true"]
-allowed={"theme","seasonal","color","reduce","history","zalo"}
-prefs=[v for v in config if v.split("=")[0] in allowed and re.fullmatch(r"[a-z]+=(true|false|[0-3])",v)]
-text(app/"defaults.ini","[General]\n"+"\n".join(prefs)+"\n")
+text(app/"defaults.ini","[General]\ntheme=1\nhistory=false\n")
 readme=(ROOT/"README.md").read_text(encoding="utf-8")
 intro="HeiuNG chạy ngoại tuyến trên Windows 11 x64, có sẵn môi trường Python 3.14 và thư viện. Xem HUONG-DAN.txt để cài đặt hoặc gỡ ứng dụng.\n\n"
 readme="# HeiuNG\n\n"+intro+readme[readme.index("![Bốn mùa"):readme.index("## Gỡ cài đặt")]

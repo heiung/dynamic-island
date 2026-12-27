@@ -657,6 +657,7 @@ class Island(Surface):
         m.addAction("Tiện ích · Thiết bị",lambda:self.hub.show(0))
         m.addAction("Pomodoro",lambda:self.hub.show(1))
         m.addAction("Lịch sử Clipboard",lambda:self.hub.show(2))
+        m.addAction("Cập nhật HeiuNG",lambda:self.hub.show(3))
         m.addSeparator()
         backgrounds=m.addMenu("Hà Nội · "+THEMES[self.theme][0])
         for i,name in [(-1,"Tự đổi theo mùa")]+[(i,theme[0]) for i,theme in enumerate(THEMES)]:

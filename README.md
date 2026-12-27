@@ -2,6 +2,10 @@
 
 HeiuNG là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
 
+**[Tải HeiuNG-Setup.exe](https://github.com/heiung/dynamic-island/releases/latest/download/HeiuNG-Setup.exe)** · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
+
+Bộ cài cho Windows 11 x64 đã kèm Python và các thư viện. Bản EXE chưa có chữ ký Authenticode và có thể bị Windows chặn. Giữ nguyên các biện pháp bảo vệ của Windows.
+
 ## Chạy từ mã nguồn
 
 Cài Python 3.14 x64 cho Windows. Mở PowerShell tại thư mục dự án rồi chạy
@@ -25,6 +29,14 @@ python distribution/build.py
 Hai tệp đầu ra là `dist/HeiuNG-Windows11-x64.zip` và `dist/HeiuNG-Setup.exe`. Bản EXE tự biên dịch chưa được ký số và có thể bị Windows chặn. Xem [hướng dẫn bản EXE](distribution/HUONG-DAN-EXE.txt) hoặc [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
 
 ![Bốn mùa Hà Nội](hanoi.png)
+
+## Cập nhật
+
+Bấm chuột giữa trên Island → **Cập nhật** hoặc chọn **Cập nhật HeiuNG** từ menu chuột phải. Từ bản 1.1.0, HeiuNG kiểm tra GitHub Releases khi mở và mỗi 6 giờ nếu bật **Tự kiểm tra phiên bản mới**. Có thể kiểm tra thủ công bất cứ lúc nào. Bản chạy từ mã nguồn mở trang phát hành để tránh ghi đè mã đang sửa.
+
+Khi có bản mới, bấm thông báo trên Island, đọc ghi chú rồi chọn **Cập nhật và mở lại**. **Tự cài khi rảnh** mặc định tắt. Nếu bật, HeiuNG tự cài khi kiểm tra nền và phát hiện bản mới, miễn là không phát media, không có hẹn giờ hay lịch sử Clipboard trong ứng dụng. Khởi động lại sẽ kết thúc phiên Pomodoro, hẹn giờ và lịch sử tạm. Cài đặt, mục yêu thích và tệp lời cá nhân được giữ nguyên. Nếu tiện ích trình duyệt có thay đổi, hãy tải lại tiện ích và các tab đang mở.
+
+HeiuNG kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối chiếu SHA-256 của gói ZIP. Ứng dụng sao lưu tệp sẽ thay và khôi phục nếu bản mới không xác nhận khởi động trong 30 giây. Trình cập nhật chỉ tải từ GitHub, không gửi tên bài, thông báo hay clipboard. Việc kiểm tra và tải bản cập nhật cần kết nối mạng.
 
 ## Sử dụng
 
@@ -73,6 +85,8 @@ Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotif
 Tắt **Mở cùng Windows**, chọn **Thoát HeiuNG**. Xóa shortcut HeiuNG trong Start Menu và gỡ tiện ích HeiuNG ở trang quản lý tiện ích nếu đã nạp. Các thư viện Python dành riêng cho HeiuNG ở trong thư mục .deps tại đây.
 
 ## Kiểm tra
+
+- `python tests/updates.py` kiểm tra bảng cập nhật và khôi phục tệp. Thêm `--signed` sau khi ký gói để kiểm tra chữ ký, tính toàn vẹn và giải nén.
 
 - `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.
 - `python tests/panel.py` kiểm tra các nút, danh sách đầu ra và chọn lại liên kết với Clipboard mô phỏng.

@@ -12,6 +12,7 @@ from hardware import Hardware,battery_for
 from alerts import History,Downloads,Zalo
 from extras import anchor
 from scenes import R,P,font,label,color
+from updater import Updates,UpdatePage
 
 class Pomodoro:
     def __init__(self):
@@ -69,6 +70,7 @@ class Hub(QObject):
         self.zalo.notice.connect(self.message)
         self.zalo.fallback.connect(self.open_zalo)
         self.history=History(self)
+        self.updates=Updates(self)
         self.queue=deque(maxlen=8)
         self.event=None
         self.start_time=0
@@ -84,10 +86,12 @@ class Hub(QObject):
         self.downloads.start(self.bar.settings.value("downloads",""))
         self.history.set_enabled(self.bar.settings.value("history",False,type=bool))
         self.timer.start()
+        self.updates.start()
 
     def stop(self):
         self.hardware.done=self.zalo.done=True
         self.timer.stop()
+        self.updates.schedule.stop()
         self.history.clear()
 
     def hardware_error(self,message):
@@ -100,7 +104,7 @@ class Hub(QObject):
         self.bar.card.amount=self.bar.card.target=0
         if not self.panel:
             self.panel=Panel(self)
-        if self.panel.isVisible() and index==self.panel.pages.currentIndex():
+        if self.panel.isVisible() and index==self.panel.pages.currentIndex() and index!=3:
             self.panel.hide()
             return
         self.hardware.request("refresh")
@@ -119,6 +123,8 @@ class Hub(QObject):
         self.event=event
         self.start_time=monotonic()
         self.until=self.start_time+(6 if kind=="zalo" else 4)
+        if kind=="update" and self.updates.phase=="downloading":
+            self.until=float("inf")
         self.bar.apply_width()
         self.bar.card.hide()
         self.bar.card.amount=self.bar.card.target=0
@@ -198,6 +204,7 @@ class Hub(QObject):
     def draw(self,p,w,h):
         kind,title,detail,_=self.event
         accent,symbol={"audio":("#8de6fe","\ue7f6"),"file":("#89f0c6","\ue896"),
+            "update":("#9bdcff","\ue895"),
             "zalo":("#8dc6ff","Z"),"focus":("#ffac92","\ue916"),
             "battery":("#ffba79","\ue850"),"mic":("#f9bbec","\ue720")}[kind]
         elapsed=monotonic()-self.start_time
@@ -213,6 +220,13 @@ class Hub(QObject):
         p.setFont(f)
         p.setPen(QColor(accent))
         p.drawText(R(5,0,32,h),Qt.AlignCenter,symbol)
+        if kind=="update" and self.updates.phase=="downloading":
+            n=self.updates.percent
+            detail=f"{n}%  ·  Đang tải xuống" if n<100 else "Đang xác minh bản cập nhật"
+            title="HeiuNG "+self.updates.info["version"]
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor(accent),2,Qt.SolidLine,Qt.RoundCap))
+            p.drawArc(R(7,h/2-14,28,28),90*16,-round(57.6*n))
         if w>92:
             label(p,R(43,1,w-54,17),title,12,700,accent)
             label(p,R(43,16,w-54,h-17),detail,12,500)
@@ -279,10 +293,13 @@ class Panel(QDialog):
         hub.history.changed.connect(self.refresh_list)
         self.refresh_list()
         self.last_out=None
+        self.update_page=UpdatePage(self)
         self.tab(0)
 
     def tab(self,i):
         self.pages.setCurrentIndex(i)
+        if i==3 and self.hub.updates.phase=="idle":
+            self.hub.updates.check()
         for j,b in enumerate(self.tabs):
             b.setChecked(i==j)
         move_to(self.strip,i)

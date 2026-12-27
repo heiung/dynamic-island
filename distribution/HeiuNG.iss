@@ -4,11 +4,11 @@
 [Setup]
 AppId={{40B932F2-264F-4A30-8861-7663CE7F8D3D}
 AppName=HeiuNG
-AppVersion=1.0.0
-AppVerName=HeiuNG 1.0
+AppVersion=1.1.0
+AppVerName=HeiuNG 1.1
 VersionInfoDescription=HeiuNG - Bốn mùa Hà Nội
 VersionInfoProductName=HeiuNG
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.1.0.0
 DefaultDirName={localappdata}\Programs\HeiuNG
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -49,7 +49,7 @@ ClickFinish=Bấm Hoàn tất để đóng trình cài đặt.
 [Tasks]
 Name: "autostart"; Description: "Tự mở khi đăng nhập Windows"; GroupDescription: "Khởi động"
 Name: "desktopicon"; Description: "Tạo lối tắt trên màn hình nền"
-Name: "clipboard"; Description: "Lưu tối đa 20 bản sao mới trong RAM trong 30 phút"; GroupDescription: "Lịch sử Clipboard"
+Name: "clipboard"; Description: "Lưu tối đa 20 bản sao mới trong RAM trong 30 phút"; GroupDescription: "Lịch sử Clipboard"; Flags: unchecked
 [Dirs]
 Name: "{app}\lyrics"
 [Files]
