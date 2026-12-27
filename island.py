@@ -957,11 +957,10 @@ class Island(Surface):
             autorun(startup.isChecked())
 
 def icon_file():
-    ico=ROOT/"Kenamic.ico"
-    return ico if ico.is_file() else ROOT/"HeiuNG.ico"
+    return ROOT/"Kenamic.ico"
 
 def shortcut_name():
-    return "Kenamic.lnk" if (ROOT/"Kenamic.lnk").is_file() or not (ROOT/"HeiuNG.lnk").is_file() else "HeiuNG.lnk"
+    return "Kenamic.lnk"
 
 def start_file():
     return Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs/Startup"/shortcut_name()
@@ -986,11 +985,6 @@ def main():
         if event and "--update-result" not in sys.argv:
             k.SetEvent(event)
         return
-    legacy_handle=k.CreateMutexW(None,False,"Local\\HeiuNGIslandPlayer_V1")
-    if legacy_handle and k.GetLastError()==183:
-        k.CloseHandle(ctypes.c_void_p(legacy_handle))
-        if "--update-result" not in sys.argv:
-            return
     app=QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(QIcon(str(icon_file())))

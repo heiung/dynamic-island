@@ -64,7 +64,7 @@ def install(dest,folders,history,startup,desktop,offline=False):
 def running():
     k=ctypes.windll.kernel32
     k.OpenMutexW.restype=ctypes.c_void_p
-    for name in ("Local\\KenamicIslandPlayer_V1","Local\\HeiuNGIslandPlayer_V1"):
+    for name in ("Local\\KenamicIslandPlayer_V1",):
         handle=k.OpenMutexW(0x100000,False,name)
         if handle:
             k.CloseHandle(ctypes.c_void_p(handle))

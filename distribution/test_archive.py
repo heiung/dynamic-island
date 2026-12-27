@@ -12,9 +12,10 @@ with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cà
         assert z.read(name).replace(b"\r\n", b"\n") == path.read_bytes().replace(b"\r\n", b"\n"), name
     print(len(names),"files, longest relative path",max(map(len,names)),flush=True)
     assert not any(n.endswith((".log",".lnk",".pyc","preferences.ini",".iqair_key","air_secret.py","air_cache.json")) for n in names)
-    for folder in ("Kenamic", "HeiuNG"):
-        for name in ("LICENSE", "PRIVACY.md", "CODE_SIGNING.md"):
-            check_text(f"{folder}/licenses/{name}",root/name)
+    for name in ("LICENSE", "PRIVACY.md", "CODE_SIGNING.md"):
+        check_text(f"Kenamic/licenses/{name}",root/name)
+    assert not any(n.startswith("HeiuNG/") or n == "HeiuNG" for n in names)
+    assert {n.split("/", 1)[0] for n in names if "/" in n} == {"Kenamic"}
     for name in names:
         if name.endswith((".md",".txt",".ini",".py",".js",".cmd",".json","._pth")):
             data=z.read(name).lower()

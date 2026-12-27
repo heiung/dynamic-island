@@ -85,17 +85,16 @@ def test_signed(td):
     core.unpack(body, td/"unpacked")
     assert (td/"unpacked/updater.py").read_text(encoding="utf8") == (root/"updater.py").read_text(encoding="utf8")
     assert not (td/"unpacked/preferences.ini").exists()
-    legacy_zip = (root/"dist/HeiuNG-Windows11-x64.zip").read_bytes()
-    assert hashlib.sha256(legacy_zip).hexdigest() == info["sha256"] and len(legacy_zip) == info["size"]
-    with zipfile.ZipFile(io.BytesIO(legacy_zip)) as z:
+    with zipfile.ZipFile(io.BytesIO(body)) as z:
         names = set(z.namelist())
-        for req in ("HeiuNG/island.py", "HeiuNG/update_core.py", "HeiuNG/updater.py",
-                    "HeiuNG/air.py", "HeiuNG/licenses/LICENSE",
-                    "Kenamic/logo.png", "Kenamic/cover.png", "HeiuNG/logo.png", "HeiuNG/cover.png",
-                    "HeiuNG/runtime/pythonw.exe", "HeiuNG/extension/manifest.json", "HeiuNG/HeiuNG.ico"):
+        for req in ("Kenamic/island.py", "Kenamic/update_core.py", "Kenamic/updater.py",
+                    "Kenamic/air.py", "Kenamic/licenses/LICENSE",
+                    "Kenamic/logo.png", "Kenamic/cover.png",
+                    "Kenamic/runtime/pythonw.exe", "Kenamic/extension/manifest.json", "Kenamic/Kenamic.ico"):
             assert req in names, req
         for name in ("island.py", "air.py"):
-            assert z.read("HeiuNG/"+name).replace(b"\r\n", b"\n") == (root/name).read_bytes().replace(b"\r\n", b"\n")
+            assert z.read("Kenamic/"+name).replace(b"\r\n", b"\n") == (root/name).read_bytes().replace(b"\r\n", b"\n")
+        assert not any(n.startswith("HeiuNG/") for n in names)
         assert not any(n.endswith(("air_secret.py", ".iqair_key")) for n in names)
     body[0] ^= 1
     reject(lambda: core.validate(body, info))

@@ -2,11 +2,11 @@
 
 Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
 
-**[Tải Kenamic cho Windows 11 x64 (.zip)](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Bộ cài EXE v1.4.0 tự ký](https://github.com/heiung/dynamic-island/releases/download/v1.4.0/Kenamic-Setup.exe) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
+**[Tải Kenamic cho Windows 11 x64 (.zip)](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Bộ cài EXE v1.4.1 tự ký](https://github.com/heiung/dynamic-island/releases/download/v1.4.1/Kenamic-Setup.exe) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
 Giải nén toàn bộ ZIP, mở `Cai-dat.cmd`, chọn tùy chỉnh rồi bấm **Cài đặt và mở**. Bộ cài đã kèm Python và thư viện.
 
-Bộ cài EXE v1.4.0 và trình khởi chạy dùng chứng chỉ tự ký `CN=Kenamic`, chưa có chữ ký của SignPath Foundation. Smart App Control có thể chặn cả hai. Khi đó, hãy giữ nguyên thiết lập bảo vệ và dùng gói ZIP.
+Bộ cài EXE v1.4.1 và trình khởi chạy dùng chứng chỉ tự ký `CN=Kenamic`, chưa có chữ ký của SignPath Foundation. Smart App Control có thể chặn cả hai. Khi đó, hãy giữ nguyên thiết lập bảo vệ và dùng gói ZIP.
 
 ## Code signing policy
 

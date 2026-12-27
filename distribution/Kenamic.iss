@@ -7,13 +7,13 @@
 [Setup]
 AppId={{40B932F2-264F-4A30-8861-7663CE7F8D3D}
 AppName=Kenamic
-AppVersion=1.4.0
-AppVerName=Kenamic 1.4.0
+AppVersion=1.4.1
+AppVerName=Kenamic 1.4.1
 VersionInfoDescription=Kenamic - Bốn mùa Hà Nội
 VersionInfoProductName=Kenamic
-VersionInfoVersion=1.4.0.0
-VersionInfoProductVersion=1.4.0.0
-VersionInfoProductTextVersion=1.4.0.0
+VersionInfoVersion=1.4.1.0
+VersionInfoProductVersion=1.4.1.0
+VersionInfoProductTextVersion=1.4.1.0
 DefaultDirName={localappdata}\Programs\Kenamic
 DisableWelcomePage=no
 DisableDirPage=no
@@ -24,7 +24,7 @@ PrivilegesRequired=lowest
 MinVersion=10.0.22000
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-AppMutex=Local\KenamicIslandPlayer_V1,Local\HeiuNGIslandPlayer_V1
+AppMutex=Local\KenamicIslandPlayer_V1
 SetupMutex=Local\KenamicSetup_V1
 SetupIconFile={#AppSource}\Kenamic.ico
 UninstallDisplayIcon={app}\Kenamic.ico

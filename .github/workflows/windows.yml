@@ -114,7 +114,7 @@ jobs:
       - name: Collect release files
         run: |
           New-Item -ItemType Directory -Path dist/release
-          Copy-Item dist/*-Windows11-x64.zip dist/release
+          Copy-Item dist/Kenamic-Windows11-x64.zip dist/release
           if ($env:SIGN -eq 'true') { Copy-Item dist/signed-setup/Kenamic-Setup.exe dist/release }
           Get-FileHash dist/release/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

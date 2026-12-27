@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Kenamic")]
 [assembly: AssemblyProduct("Kenamic")]
 [assembly: AssemblyDescription("Kenamic - Bốn mùa Hà Nội")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.4.1.0")]
+[assembly: AssemblyFileVersion("1.4.1.0")]
 
 internal static class Kenamic {
     [STAThread]
@@ -35,14 +35,6 @@ internal static class Kenamic {
                         showEvt.Set();
                         showEvt.Dispose();
                     }
-                    return 0;
-                }
-                Mutex legacy;
-                if (Mutex.TryOpenExisting(@"Local\HeiuNGIslandPlayer_V1", out legacy)) {
-                    legacy.Dispose();
-                    MessageBox.Show(
-                        "Kenamic (hoặc bản HeiuNG cũ) đang chạy. Hãy thoát ứng dụng hiện tại trước khi mở bản mới.",
-                        "Kenamic", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 0;
                 }
             }
