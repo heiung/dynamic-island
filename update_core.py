@@ -15,7 +15,7 @@ import time
 import winreg
 import zipfile
 
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 APP_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{40B932F2-264F-4A30-8861-7663CE7F8D3D}_is1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
@@ -63,19 +63,43 @@ def manifest(raw):
     return data
 
 
-def fetch(url):
-    import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "Kenamic/"+VERSION, "Cache-Control": "no-cache"})
-    return urllib.request.urlopen(req, timeout=18)
+def fetch(url, timeout=18):
+    from windows_http import get
+    return get(url, "Kenamic/"+VERSION, timeout)
 
 
-def latest():
+def _read_latest():
     url = RELEASES + "/latest/download/update.json?t=" + str(int(time.time()))
     with fetch(url) as response:
         raw = response.read(65537)
     if len(raw) > 65536:
         raise ValueError("Oversized update metadata")
+    return raw
+
+
+def latest():
+    raw = _read_latest()
     return manifest(raw), raw
+
+
+def background_latest():
+    """Release the system HTTPS and proxy working set after infrequent background checks."""
+    python = ROOT/"runtime/python.exe"
+    if not python.is_file() or not sys.flags.isolated:
+        return latest()
+    # Keep the UI process independent of the download. Only accept signed data,
+    # exactly as for manual checks. No temporary files or shell are required.
+    try:
+        result = subprocess.run([python, "-B", ROOT/"update_core.py", "--latest"],
+                                cwd=ROOT, stdout=subprocess.PIPE, timeout=60,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired):
+        return latest()
+    if result.returncode == 2:
+        raise ConnectionError("Update server unavailable")
+    if result.returncode or len(result.stdout) > 65536:
+        raise ValueError("Invalid update metadata")
+    return manifest(result.stdout), result.stdout
 
 
 def receive(stream, data, progress):
@@ -255,4 +279,10 @@ def helper(pid, name):
 
 
 if __name__ == "__main__":
-    helper(int(sys.argv[1]), sys.argv[2])
+    if sys.argv[1:] == ["--latest"]:
+        try:
+            sys.stdout.buffer.write(_read_latest())
+        except OSError:
+            sys.exit(2)
+    else:
+        helper(int(sys.argv[1]), sys.argv[2])

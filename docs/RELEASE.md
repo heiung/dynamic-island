@@ -10,7 +10,7 @@
 python -m pip install --only-binary=:all: --require-hashes --no-deps --target .deps -r distribution/windows.lock
 python -m py_compile (Get-ChildItem -File *.py,distribution/*.py,tests/*.py).FullName
 node tests/captions.cjs
-foreach ($test in 'updates','idle_card','panel','hub_test','features','air_test') {
+foreach ($test in 'updates','idle_card','panel','hub_test','features','air_test','http_test') {
     python "tests/$test.py"
     if ($LASTEXITCODE) { throw $test }
 }

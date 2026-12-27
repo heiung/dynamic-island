@@ -130,6 +130,8 @@ Trình gỡ xóa tệp ứng dụng và các lối tắt của bản ZIP. Cài �
 
 ## Kiểm tra
 
+- `python tests/http_test.py` kiểm tra đọc phản hồi HTTPS, giới hạn kích thước và lỗi IQAir bằng dữ liệu mô phỏng.
+- Để đo hiệu năng trên Windows, cài `psutil` trong môi trường kiểm thử rồi chạy `python tests/performance.py dist/Kenamic-Windows11-x64.zip idle --seconds 75`. Trình đo giải nén một bản tạm, cho phép kiểm tra cập nhật trên GitHub và mở bảng điều khiển trong năm giây. Dùng chế độ `live` để giữ phiên phát hiện tại. Chế độ `idle` mô phỏng không có phiên phát mà vẫn chạy các dịch vụ nền. Để Island hiện trên màn hình và đặt con trỏ bên ngoài Island khi đo.
 - `python tests/updates.py` kiểm tra bảng cập nhật và khôi phục tệp. Thêm `--signed --zip-only` sau khi ký gói để kiểm tra chữ ký, tính toàn vẹn và giải nén.
 - `python tests/idle_card.py` kiểm tra bảng chờ và các nút điều khiển nhạc.
 - `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.

@@ -72,16 +72,33 @@ if len(sys.argv)==1:
         assert (prefix/".iqair_key").read_bytes()==b"test" and (prefix/"custom.txt").exists()
     print("Install, relocation, reinstall, shortcuts, preferences and safe removal verified.")
 else:
-    import island, air, wincom, asyncio, ssl, urllib.request
+    import island, air, wincom, asyncio, windows_http
     from hub import Panel
     from hardware import endpoints,display,power
     from media import Manager
     from desktop import Dock
     import winrt.windows.media.control, winrt.windows.devices.geolocation, PySide6
     import threading
-    assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (wincom,PySide6,island,air,winrt.windows.media.control,winrt.windows.devices.geolocation))
+    assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (windows_http,wincom,PySide6,island,air,winrt.windows.media.control,winrt.windows.devices.geolocation))
     assert not any(name in sys.modules for name in ("comtypes","pycaw","psutil"))
     assert not air.api_key()
+    # The local caption transport must still work without an OpenSSL dependency.
+    async def verify_captions():
+        import media, json
+        receiver=media.Media()
+        async with await asyncio.start_server(receiver._handle_caption, "127.0.0.1", 0) as server:
+            port=server.sockets[0].getsockname()[1]
+            reader,writer=await asyncio.open_connection("127.0.0.1",port)
+            body=json.dumps(dict(title="Example", artist="Test", line="Caption", site="YouTube")).encode()
+            headers=(f"POST /line HTTP/1.1\r\nHost: 127.0.0.1:{media.PORT}\r\nOrigin: {media.ORIGIN}\r\n"
+                     f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n")
+            writer.write(headers.encode()+body)
+            await writer.drain()
+            assert (await reader.readline()).startswith(b"HTTP/1.1 204")
+            assert receiver.caption[2]=="Caption"
+            writer.close()
+            await writer.wait_closed()
+    asyncio.run(asyncio.wait_for(verify_captions(),5))
     assert not island.QIcon(str(island.icon_file())).pixmap(32,32).isNull()
     b=island.Island()
     b.settings.setValue("location_consent","deny")

@@ -328,14 +328,12 @@ async def read_gps():
 def fetch_iqair(lat, lon, key):
     import urllib.error
     import urllib.parse
-    import urllib.request
     if not key:
         raise ValueError("Chưa có khóa IQAir trong bản cài đặt.")
     qkey = urllib.parse.quote(key, safe="")
     url = f"https://api.airvisual.com/v2/nearest_city?lat={lat:.5f}&lon={lon:.5f}&key={qkey}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Kenamic/" + core.VERSION})
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with core.fetch(url, timeout=15) as resp:
             payload = json.loads(resp.read(65536))
     except urllib.error.HTTPError as err:
         status = ""

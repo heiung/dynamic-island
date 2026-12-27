@@ -81,7 +81,7 @@ class Updates(QObject):
         self.phase = "checking"
         self.background = background
         self.changed.emit()
-        self.work(core.latest, "checked")
+        self.work(core.background_latest if background else core.latest, "checked")
 
     def work(self, fn, kind):
         def run():

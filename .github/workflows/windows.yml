@@ -33,6 +33,7 @@ jobs:
       - run: node tests/captions.cjs
       - run: python tests/updates.py
       - run: python tests/idle_card.py
+      - run: python tests/http_test.py
       - run: python distribution/build.py
       - run: python distribution/test_archive.py --ci
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

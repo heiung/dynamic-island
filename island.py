@@ -51,8 +51,12 @@ def layer(w,h,dpr):
     pix.fill(Qt.transparent)
     return pix
 
+_SMOOTH=QPainter.Antialiasing|QPainter.TextAntialiasing|QPainter.SmoothPixmapTransform
+_IDLE_INK=color("white",.64)
+_NO_PEN=Qt.NoPen
+
 def smooth(p):
-    p.setRenderHints(QPainter.Antialiasing|QPainter.TextAntialiasing|QPainter.SmoothPixmapTransform)
+    p.setRenderHints(_SMOOTH)
 
 def cover(p,art,r,radius):
     p.save()
@@ -62,7 +66,7 @@ def cover(p,art,r,radius):
     p.restore()
 
 def draw_meter(p,x,y,t,power,play,idle,ink=None):
-    p.setPen(Qt.NoPen)
+    p.setPen(_NO_PEN)
     p.setBrush(ink if ink is not None else color("white",.98))
     for i,base in enumerate((4,8,12,7,4.5)):
         h=base + 1.2*sin(t*2.5+i*1.6) if idle else 3
@@ -273,6 +277,7 @@ class Island(Surface):
         self.art=QPixmap()
         self._art_digest=None
         self._last_hover=False
+        self._idle_key=None
         self.track=Track()
         self.media=Media()
         self.media.update.connect(self.receive)
@@ -497,7 +502,7 @@ class Island(Surface):
             line,self.highlight=self.lyrics.at(self.track.elapsed()-self.delay/1000)
             return line or self.track.title or self.brand
         stamp,title,line,site,artist=self.media.caption
-        if matching(title,self.track.title):
+        if title and self.track.title and matching(title,self.track.title):
             if not self.buffer or stamp>self.buffer[-1][0]:
                 self.buffer.append((stamp,line))
             target=now()-max(0,self.delay)/1000
@@ -513,13 +518,31 @@ class Island(Surface):
         dt=min(.14,t-self.last)
         self.last=t
         if not self.isVisible():
-            self.timer.setInterval(220)
+            if self.timer.interval()!=220:
+                self.timer.setInterval(220)
             return
         card=self.card
-        if card.isVisible() and self.dock_rect and not self.moving:
+        card_visible=card.isVisible()
+        if card_visible and self.dock_rect and not self.moving:
             new_pos=anchor(card,self)
             if card.pos()!=new_pos:
                 card.move(new_pos)
+        hovering=self.underMouse()
+        if (not hovering and not card_visible and not self.track.title and not self.track.playing
+                and not self.hub.event and not self.reduce and self.line==self.brand
+                and t>=self.notice_end and t-self.changed>=.3 and not self.lyrics.path
+                and not self.press and card.drag is None):
+            # No card to position, track to sample or pending transition. The
+            # widget still receives mouse enter events at its normal cadence.
+            self.enter_at=0
+            self._last_hover=False
+            self.phase+=dt
+            if self.power:
+                self.power*=exp(-8*dt)
+            if self.timer.interval()!=125:
+                self.timer.setInterval(125)
+            self.update()
+            return
         pt=QCursor.pos()
         inside=self.geometry().contains(pt)
         blocked=self.hub.event or (self.hub.panel and self.hub.panel.isVisible())
@@ -528,14 +551,14 @@ class Island(Surface):
                 self.enter_at=t
             if t-self.enter_at>.25:
                 card.show_card()
+                card_visible=card.isVisible()
         else:
             self.enter_at=0
-        if card.drag is not None or inside or (card.isVisible() and card.geometry().contains(pt)):
+        if card.drag is not None or inside or (card_visible and card.geometry().contains(pt)):
             self.leave_at=t
         elif t-self.leave_at>.28:
             card.target=0
-        hovering=self.underMouse()
-        if card.isVisible():
+        if card_visible:
             card.amount=card.target+(card.amount-card.target)*exp(-24*dt)
             if abs(card.amount-card.target)<.012:
                 card.amount=card.target
@@ -558,7 +581,9 @@ class Island(Surface):
                          or (hovering!=self._last_hover) or (value!=self.line))
         self._last_hover=hovering
         quick=((self.track.playing or bool(self.hub.event)) and not self.reduce) or t-self.changed<.3 or card.amount!=card.target
-        self.timer.setInterval(38 if quick else (80 if (hovering or card.isVisible()) and not self.reduce else (150 if self.reduce else 125)))
+        interval=38 if quick else (80 if (hovering or card.isVisible()) and not self.reduce else (150 if self.reduce else 125))
+        if interval!=self.timer.interval():
+            self.timer.setInterval(interval)
         if need_pill_paint:
             self.update()
 
@@ -566,11 +591,41 @@ class Island(Surface):
         p=QPainter(self)
         try:
             smooth(p)
-            self.draw(p)
+            if not self.draw_idle(p):
+                self.draw(p)
         finally:
             p.end()
 
-    def draw(self,p):
+    def draw_idle(self,p):
+        # Reuse only the static pixels. The scenery particles and level meter
+        # are still drawn at every tick with the original phase and geometry.
+        w,h=self.width(),self.height()
+        if (not self.docked or w<180 or h>58 or self.track.title or self.track.playing or self.hub.event
+                or self.underMouse() or self.hub.focus.active() or now()<self.notice_end
+                or now()-self.changed<.25 or self.line!=self.brand or self.highlight is not None):
+            return False
+        reading=self.hub.air.reading
+        dpr=self.devicePixelRatioF()
+        key=(self.theme,w,h,dpr,self.brand,reading)
+        if key!=self._idle_key:
+            # A long name can scroll, so keep the normal paint path for it.
+            if metrics(16,700).horizontalAdvance(self.brand)>w-126:
+                return False
+            pix=layer(w,h,dpr)
+            q=QPainter(pix)
+            try:
+                smooth(q)
+                self.draw(q,static_idle=True)
+            finally:
+                q.end()
+            self._idle_pix=pix
+            self._idle_key=key
+        p.drawPixmap(0,0,self._idle_pix)
+        live(p,w,h,self.theme,self.phase,self.power,False,True)
+        draw_meter(p,w-35,h/2,self.phase,self.power,False,True,_IDLE_INK)
+        return True
+
+    def draw(self,p,static_idle=False):
         w,h=self.width(),self.height()
         tr=self.track
         docked=self.docked
@@ -594,7 +649,8 @@ class Island(Surface):
                 p.drawPath(edge)
             return
         self.backdrop(p,self.theme,False,docked,playing_ui)
-        live(p,w,h,self.theme,self.phase,self.power,False,docked)
+        if not static_idle:
+            live(p,w,h,self.theme,self.phase,self.power,False,docked)
         focused=self.hub.focus.active() and w>152
         hovering=self.underMouse()
         if docked and hovering:
@@ -633,7 +689,7 @@ class Island(Surface):
             p.setBrush(color("white",.92))
             for i in range(4):
                 p.drawRoundedRect(R(w-31+8*(i%2),h/2-7+8*(i//2),5.4,5.4),1.5,1.5)
-        elif w>103:
+        elif w>103 and not static_idle:
             draw_meter(p,w-35,h/2-(1 if docked and tr.title else 0),self.phase,self.power,tr.playing,not tr.title,
                        color("white",.84 if tr.title else .64))
         reading=self.hub.air.reading

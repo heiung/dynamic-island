@@ -35,6 +35,7 @@ with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cà
     inventory=set(z.read("Kenamic/licenses/package-files.txt").decode().splitlines())
     assert inventory=={n[8:] for n in names if n.startswith("Kenamic/") and n!="Kenamic/installer.py"}
     assert not any(n.endswith(("Kenamic.exe","Qt6Test.dll","QtTest.pyd","Qt6Svg.dll","sqlite3.dll","_sqlite3.pyd",
+                               "libcrypto-3.dll","libssl-3.dll","_ssl.pyd","_hashlib.pyd",
                                "logo.png","cover.png","hanoi.png")) or "/pycaw" in n or "/psutil" in n for n in names)
     for fn in root.glob("*.py"):
         check_text("Kenamic/"+fn.name,fn)

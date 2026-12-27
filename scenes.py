@@ -1,7 +1,7 @@
 """Hand-drawn vector landscapes. Static layers are rendered once per size and palette."""
 from math import sin,cos,pi
 from random import Random
-from PySide6.QtCore import Qt, QRectF, QPointF
+from PySide6.QtCore import Qt, QRectF, QPointF, QLineF
 from PySide6.QtGui import (QBrush,QColor,QConicalGradient,QPainter,QPainterPath,QPen,QLinearGradient,
                            QRadialGradient,QPolygonF,QPixmap,QFont,QFontMetricsF)
 R,P = QRectF,QPointF
@@ -439,17 +439,40 @@ def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
     else:
         p.drawPixmap(0,0,art)
 
+# Reuse the pen for fully visible drops. Only the few near the right
+# edge need a different opacity, and both endpoints stay subpixel precise.
+_RAIN_PEN=QPen(color("#e3f6ff",.48),.68,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin)
+
 def live(p,w,h,theme,t,power,panel=False,docked=False):
     p.save()
     if not panel:
         p.scale(h/128.0,h/128.0)
     span=177 if panel else 145
+    if theme==3:
+        rain=QPen(_RAIN_PEN)
+        ink_rain=rain.color()
+        p.setPen(_RAIN_PEN)
+        fading=False
+    elif theme!=1:
+        p.setPen(Qt.NoPen)
+        petals=(QColor("#fff6cf"),QColor(THEMES[theme][5]))
+        for c in petals:
+            c.setAlphaF(.84)
+    glint=QColor("#fff3d7")
     for j in range(13):
         x=(j*43.63+15*sin(t*.5+j)+12)%span
         y=(j*37+t*(11+j%5))%(145 if panel else 128)
-        fade=1.0 if panel else max(0.0,min(1.0,(span-x)/38.0))
+        fade=1.0 if panel or x<=span-38 else (span-x)/38.0
         if theme==3:
-            line(p,color("#e3f6ff",.48*fade),.68,(x,y),(x-2,y+6))
+            if fade!=1:
+                ink_rain.setAlphaF(.48*fade)
+                rain.setColor(ink_rain)
+                p.setPen(rain)
+                fading=True
+            elif fading:
+                p.setPen(_RAIN_PEN)
+                fading=False
+            p.drawLine(QLineF(x,y,x-2,y+6))
         elif theme==1:
             spot(p,x,y,4.2,"#fffab1",(.4+.36*sin(j+t*2))*fade)
             oval(p,color("#fffed6",.76*fade),x,y,.88,.88)
@@ -457,11 +480,17 @@ def live(p,w,h,theme,t,power,panel=False,docked=False):
             p.save()
             p.translate(x,y)
             p.rotate(t*60+j*11)
-            oval(p,color(THEMES[theme][5] if j%3 else "#fff6cf",.84*fade),0,0,2.5,1.24)
+            petal=petals[bool(j%3)]
+            if fade!=1:
+                petal=QColor(petal)
+                petal.setAlphaF(.84*fade)
+            p.setBrush(petal)
+            p.drawEllipse(P(0,0),2.5,1.24)
             p.restore()
     for j in range(6):
         x=90+j*9+6*sin(t+j)
-        rect(p,color("#fff3d7",.34+.24*sin(t*2+j)),x,(116 if panel else 102)+j*3,6+j%4,.74)
+        glint.setAlphaF(.34+.24*sin(t*2+j))
+        p.fillRect(R(x,(116 if panel else 102)+j*3,6+j%4,.74),glint)
     p.restore()
     if panel:
         spot(p,w*.86,h*.15,h*.89,THEMES[theme][1],.06+.11*power)

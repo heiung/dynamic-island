@@ -24,7 +24,8 @@ def text(dst,body,bom=False):
 for name in ("python.exe","pythonw.exe","python314.dll","python3.dll","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt"):
     copy(PY/name,app/"runtime"/name)
 for path in (PY/"DLLs").iterdir():
-    if (path.suffix in (".pyd",".dll") and path.name not in ("_sqlite3.pyd","sqlite3.dll")
+    if (path.suffix in (".pyd",".dll") and path.name not in ("_sqlite3.pyd","sqlite3.dll",
+            "_ssl.pyd","_hashlib.pyd","libssl-3.dll","libcrypto-3.dll")
             and not path.name.startswith(("_tkinter","tcl","tk8","_remote_debugging","_test","_ctypes_test"))):
         copy(path,app/"runtime/DLLs"/path.name)
 for path in (PY/"Lib").rglob("*.py"):
@@ -53,18 +54,23 @@ for path in DEPS.rglob("*"):
         continue
     if top=="comtypes" and "gen" in rel.parts and path.name!="__init__.py":
         continue
+    # Python supplies vcruntime in runtime/. PySide6 adds shiboken6 to its DLL
+    # search path before importing Qt, so both can use the same MSVC libraries.
+    if top in ("shiboken6","PySide6") and path.name.lower().startswith(
+            ("vcruntime", "vccorlib", "vcamp", "vcomp", "concrt")):
+        continue
     if top=="PySide6":
         if len(rel.parts)>2:
             if not (rel.parts[1]=="plugins" and path.name in ("qwindows.dll","qmodernwindowsstyle.dll","qico.dll","qjpeg.dll","qgif.dll","qwebp.dll")):
                 continue
-        elif path.name not in ("__init__.py","_config.py","_git_pyside_version.py","pyside6.abi3.dll","Qt6Core.dll","Qt6Widgets.dll","Qt6Gui.dll","QtCore.pyd","QtGui.pyd","QtWidgets.pyd") and not path.name.startswith(("msvcp","vcruntime","concrt")):
+        elif path.name not in ("__init__.py","_config.py","_git_pyside_version.py","pyside6.abi3.dll","Qt6Core.dll","Qt6Widgets.dll","Qt6Gui.dll","QtCore.pyd","QtGui.pyd","QtWidgets.pyd"):
             continue
     if top=="shiboken6" and len(rel.parts)>2:
         continue
     copy(path,app/".deps"/rel)
 
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
-             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","wincom.py","requirements.txt"):
+             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","wincom.py","windows_http.py","requirements.txt"):
     copy(ROOT/name,app/name)
 for name in ("LICENSE","PRIVACY.md","CODE_SIGNING.md"):
     copy(ROOT/name,app/"licenses"/name)
