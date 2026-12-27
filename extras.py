@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor,QPen,QPixmap
 from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QHBoxLayout,QVBoxLayout,
     QLabel,QPushButton,QSlider,QWidget,QScrollArea)
 from pycaw.pycaw import AudioUtilities
-from scenes import R,rounded,font,label,color,panorama,gradient,spot,THEMES,APP_NAME
+from scenes import R,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
 from panel_ui import WHITE,SOFT,ACCENTS,painter,box,glyph,hover,init,Action,theme_of
 
 def sessions():
@@ -45,7 +45,7 @@ class VolumeSlider(QSlider):
     def paintEvent(self,event):
         p=painter(self)
         w,h=self.width(),self.height()
-        box(p,R(0,0,w,h),16,color(WHITE,.125 if hover(self) else .095))
+        box(p,R(0,0,w,h),11,color(WHITE,.11 if hover(self) else .08),color(WHITE,.06))
         val=self.value()
         name_rect=R(47,0,max(20,w-108),h)
         pct_rect=R(w-58,0,44,h)
@@ -54,7 +54,7 @@ class VolumeSlider(QSlider):
             accent=ACCENTS[theme_of(self)]
             start_c=QColor(accent).lighter(110)
             end=46+(w-46)*val/100
-            p.setClipPath(rounded(R(0,0,w,h),16))
+            p.setClipPath(rounded(R(0,0,w,h),11))
             p.fillRect(R(0,0,end,h),gradient(0,0,w,0,start_c,accent))
             if val<99:
                 box(p,R(end-7,15,3,17),1.5,color("#101725",.26))
@@ -78,7 +78,7 @@ class VolumeSlider(QSlider):
         if self.hasFocus():
             p.setBrush(Qt.NoBrush)
             p.setPen(QPen(color(WHITE,.45),1.5))
-            p.drawRoundedRect(R(.75,.75,w-1.5,h-1.5),16,16)
+            p.drawRoundedRect(R(.75,.75,w-1.5,h-1.5),11,11)
         p.end()
 
     def adjust_at(self,e):
@@ -240,28 +240,24 @@ class Mixer(QDialog):
         p=painter(self)
         w,h=self.width(),self.height()
         theme=self.theme_index()
-        edge=rounded(R(.5,.5,w-1,h-1),25)
+        edge=rounded(R(.5,.5,w-1,h-1),12)
         p.setClipPath(edge)
-        p.fillRect(self.rect(),gradient(0,120,0,h,"#1c2331","#141820","#11141a"))
+        p.fillRect(self.rect(),color("#1c1e22",.93))
+        p.fillRect(self.rect(),gradient(0,0,0,h,color("white",.035),color("white",0),color("black",.14)))
         ratio=self.devicePixelRatioF()
         if self.season!=(theme,ratio):
-            self.cached=QPixmap(round(398*ratio),round(125*ratio))
+            self.cached=QPixmap(round(398*ratio),round(128*ratio))
             self.cached.setDevicePixelRatio(ratio)
             self.cached.fill(Qt.transparent)
             q=painter(self.cached)
-            q.save()
-            q.scale(.76,.74)
-            panorama(q,theme)
-            q.restore()
-            q.fillRect(R(0,0,398,125),gradient(0,46,0,109,color("#1c2331",0),"#1c2331"))
-            q.fillRect(R(0,0,398,125),gradient(88,0,249,0,color("#1c2331",0),"#1c2331"))
+            dissolved_panorama(q,398,128,theme,ratio,base_alpha=0.94,scale_h=142,fade_bottom=True)
             q.end()
             self.season=(theme,ratio)
         p.drawPixmap(0,0,self.cached)
         title_w=120 if self.bar is not None else 155
         label(p,R(144,15,title_w,32),"Bộ trộn",20,700)
         label(p,R(145,44,title_w,21),"Âm lượng ứng dụng",12,500,SOFT)
-        box(p,R(16,86,366,self.card_h),17,color(WHITE,.064))
+        box(p,R(16,86,366,self.card_h),11,color(WHITE,.055),color(WHITE,.06))
         if self.count==0:
             accent=ACCENTS[theme]
             cx,cy=199,86+self.card_h/2
@@ -278,7 +274,7 @@ class Mixer(QDialog):
             caption=THEMES[theme][0].split(" · ")
             label(p,foot_rect,f"{caption[1]}  ·  {caption[0]}  ·  Đầu ra mặc định",12,450,SOFT)
         p.setClipping(False)
-        p.setPen(QPen(color(WHITE,.17),1))
+        p.setPen(QPen(color(WHITE,.13),1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(edge)
         p.end()
@@ -339,11 +335,11 @@ def limit(pt,size,screen):
 def anchor(card,bar):
     screen=QApplication.screenAt(bar.geometry().center()) or QApplication.primaryScreen()
     docked=getattr(bar,"docked",False)
-    gap=11 if docked else 9
+    gap=8
     above=bar.y()-card.height()-gap
     if above<screen.geometry().top():
         above=bar.y()+bar.height()+gap
-    x=max(screen.geometry().x()+11,bar.x()) if docked else bar.x()
+    x=max(screen.geometry().x()+8,bar.x()) if docked else bar.x()
     return limit(QPoint(x,above),card.size(),screen)
 
 def pin(bar,point,screen):

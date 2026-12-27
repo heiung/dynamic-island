@@ -625,9 +625,9 @@ class AirPage(Page):
     def _paint_reading(self, p, r):
         c_hex, aqi_lbl, tip = aqi_meta(r.aqius)
         # Hero Card (0..186)
-        box(p, R(0, 0, 366, 186), 17, color(WHITE, 0.064))
+        box(p, R(0, 0, 366, 186), 11, color(WHITE, 0.055), color(WHITE, 0.06))
         p.save()
-        p.setClipPath(rounded(R(0, 0, 366, 186), 17))
+        p.setClipPath(rounded(R(0, 0, 366, 186), 11))
         spot(p, 84, 76, 134, c_hex, 0.14 if r.aqius < ALERT_THRESHOLD else 0.20)
         p.restore()
 
@@ -688,7 +688,7 @@ class AirPage(Page):
         for i, (m_kind, m_lbl, m_num, m_unit, num_sz, unit_sz, unit_ink) in enumerate(metrics):
             mx = i * 125
             my = 198
-            box(p, R(mx, my, 116, 80), 15, color(WHITE, 0.064))
+            box(p, R(mx, my, 116, 80), 11, color(WHITE, 0.055), color(WHITE, 0.06))
             label(p, R(mx + 12, my + 14, 72, 18), m_lbl, 11.5, 500, SOFT)
             draw_metric_icon(p, m_kind, mx + 96, my + 22, accent)
             f_num = font(num_sz, 700)
@@ -705,7 +705,7 @@ class AirPage(Page):
             p.drawText(P(mx + 12 + w_num, base_y), m_unit)
 
         # Sleek single-line GPS status bar (290..337, h = 47 — NO Refresh button, NO region picker)
-        box(p, R(0, 290, 366, 47), 15, color(WHITE, 0.055))
+        box(p, R(0, 290, 366, 47), 11, color(WHITE, 0.050), color(WHITE, 0.06))
         glyph(p, 0xe81d, 22, 313.5, 14.5, "#81e5dd")
         label(p, R(38, 290, 146, 47), f"GPS · {r.city}", 12.5, 600, WHITE)
         nxt = next_scan_time().strftime("%H:%M")
@@ -716,7 +716,7 @@ class AirPage(Page):
 
     def _paint_status(self, p):
         st = self.service.state
-        box(p, R(0, 0, 366, 337), 17, color(WHITE, 0.060))
+        box(p, R(0, 0, 366, 337), 11, color(WHITE, 0.055), color(WHITE, 0.06))
         accent = ACCENTS[theme_of(self)]
         if st == "denied_os":
             spot(p, 183, 120, 92, "#ffac87", 0.14)
@@ -823,13 +823,13 @@ class LocationConsentOverlay(QWidget):
 
     def paintEvent(self, event):
         p = painter(self)
-        outer = rounded(R(0.5, 0.5, 397, 488), 25)
+        outer = rounded(R(0.5, 0.5, 397, 488), 12)
         p.setClipPath(outer)
-        p.fillRect(self.rect(), color("#090d16", 0.76))
+        p.fillRect(self.rect(), color("#090d16", 0.72))
         card = self.card_rect
-        p.setPen(QPen(color(WHITE, 0.18), 1))
-        p.setBrush(gradient(0, card.top(), 0, card.bottom(), "#1e2636", "#151a24"))
-        p.drawRoundedRect(card, 20, 20)
+        p.setPen(QPen(color(WHITE, 0.15), 1))
+        p.setBrush(gradient(0, card.top(), 0, card.bottom(), "#22252b", "#181a1f"))
+        p.drawRoundedRect(card, 14, 14)
 
         box(p, R(42, 164, 38, 38), 12, color("#81e5dd", 0.14))
         glyph(p, 0xe81d, 61, 183, 18, "#81e5dd")

@@ -227,8 +227,8 @@ class UpdatePage(Page):
     def paintEvent(self, event):
         p = painter(self)
         accent = ACCENTS[self.panel.hub.bar.theme]
-        box(p, R(0,0,366,234), 17, color(WHITE,.065))
-        box(p, R(0,240,366,96), 17, color(WHITE,.06))
+        box(p, R(0,0,366,234), 11, color(WHITE,.055), color(WHITE,.06))
+        box(p, R(0,240,366,96), 11, color(WHITE,.055), color(WHITE,.06))
         p.fillRect(R(46,287,305,1), color(WHITE,.09))
         spot(p,35,32,60,accent,.12)
         box(p,R(16,13,38,38),13,color(accent,.14))

@@ -127,6 +127,17 @@ def test_consent_cache_alerts_and_ui():
         panel.tab(1)
         QTest.qWait(120)
         panel.grab().save(str(OUT_DIR / "verify_panel_air_68_v2.png"))
+        panel.grab().save(str(OUT_DIR / "verify_f2_panel_air.png"))
+        panel.tab(0)
+        QTest.qWait(220)
+        panel.grab().save(str(OUT_DIR / "verify_f2_panel_devices.png"))
+        bar.card.grab().save(str(OUT_DIR / "verify_f2_hover_card.png"))
+        from extras import Mixer
+        mx = Mixer(bar)
+        mx.populate()
+        mx.grab().save(str(OUT_DIR / "verify_f2_mixer.png"))
+        panel.tab(1)
+        QTest.qWait(120)
         bar.theme = 0
         panel.refresh_theme()
         QTest.qWait(60)

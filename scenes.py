@@ -291,6 +291,45 @@ def _make_layer(w,h,dpr):
     pix.fill(Qt.transparent)
     return pix
 
+def dissolved_panorama(p,w,h,theme,dpr=1.0,base_alpha=0.92,scale_h=None,fade_bottom=False):
+    """Draw Hanoi panorama smoothly dissolved horizontally (and optionally vertically) over glass."""
+    art=_make_layer(w,h,dpr)
+    q=QPainter(art)
+    q.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
+    s=(scale_h or h)/192.0
+    q.save()
+    q.scale(s,s)
+    panorama(q,theme,True)
+    q.restore()
+    q.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+    hm=QLinearGradient(0,0,w,0)
+    hm.setColorAt(0.0,QColor(0,0,0,round(255*base_alpha)))
+    max_x=min(w*0.60,418.0*s)
+    start_x=min(max_x*0.45,w*0.25)
+    hm.setColorAt(max(0.001,start_x/w),QColor(0,0,0,round(255*base_alpha)))
+    for i in range(1,9):
+        t=i/8.0
+        e=1.0-(3*t*t-2*t*t*t)
+        pos=(start_x+(max_x-start_x)*t)/w
+        hm.setColorAt(max(0.002,min(0.999,pos)),QColor(0,0,0,round(255*base_alpha*e)))
+    hm.setColorAt(1.0,QColor(0,0,0,0))
+    q.fillRect(R(0,0,w,h),hm)
+    q.end()
+    if fade_bottom:
+        art2=_make_layer(w,h,dpr)
+        q2=QPainter(art2)
+        q2.drawPixmap(0,0,art)
+        q2.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+        vm=QLinearGradient(0,0,0,h)
+        vm.setColorAt(0.0,QColor(0,0,0,255))
+        vm.setColorAt(0.58,QColor(0,0,0,220))
+        vm.setColorAt(1.0,QColor(0,0,0,0))
+        q2.fillRect(R(0,0,w,h),vm)
+        q2.end()
+        p.drawPixmap(0,0,art2)
+    else:
+        p.drawPixmap(0,0,art)
+
 def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
     """Dissolving frosted-glass Hanoi backdrop for docked taskbar and floating modes."""
     if docked:

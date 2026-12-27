@@ -346,10 +346,10 @@ class Panel(QDialog):
         self.list.setGeometry(0,58,366,232)
         self.list.setIconSize(QSize(60,35))
         self.list.setCursor(Qt.PointingHandCursor)
-        self.list.setStyleSheet("""QListWidget{background:#20252e;color:white;border:0;border-radius:13px;
+        self.list.setStyleSheet("""QListWidget{background:rgba(255,255,255,0.055);color:white;border:1px solid rgba(255,255,255,0.06);border-radius:11px;
             font:13px 'Segoe UI';outline:0;padding:4px;}
             QListWidget::item {padding:8px;border-radius:8px;}
-            QListWidget::item:hover,QListWidget::item:selected{background:#354256;}
+            QListWidget::item:hover,QListWidget::item:selected{background:rgba(255,255,255,0.10);}
             QScrollBar:vertical {background:transparent;width:6px;}
             QScrollBar::handle:vertical {background:#576071;border-radius:3px;}""")
         self.list.itemClicked.connect(self.select)
@@ -357,7 +357,7 @@ class Panel(QDialog):
         self.clear_btn.setGeometry(267,297,99,34)
         self.clear_btn.setAutoDefault(False)
         self.clear_btn.setCursor(Qt.PointingHandCursor)
-        self.clear_btn.setStyleSheet("""QPushButton{background:#2e242d;color:#ffb3b6;border-radius:11px;font:600 12px 'Segoe UI';}
+        self.clear_btn.setStyleSheet("""QPushButton{background:#2e242d;color:#ffb3b6;border-radius:9px;font:600 12px 'Segoe UI';}
              QPushButton:hover{background:#523039;}""")
         self.clear_btn.clicked.connect(hub.history.clear)
         hub.history.changed.connect(self.refresh_list)

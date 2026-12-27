@@ -97,6 +97,16 @@ for i in range(4):
     a.sync()
     a.grab()
     assert a.backdrop.season[0]==i
+from extras import anchor
+b.docked=True
+screen=app.primaryScreen()
+b.resize(216,47)
+b.move(screen.geometry().x(),screen.geometry().bottom()-46)
+pt=anchor(a,b)
+assert pt.x()==screen.geometry().x()+8 and b.y()-(pt.y()+a.height())==8,(pt,b.pos())
+click(a.tabs[1])
+click(a.tabs[0])
+assert not a.tabs[1].hasFocus()
 click(a.close_btn)
 assert not a.isVisible()
 print("All panel controls and four season headers OK")

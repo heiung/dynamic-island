@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
 from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
     QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
-from scenes import R,P,rounded,font,label,color,panorama,gradient,spot,THEMES,APP_NAME
+from scenes import R,P,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
 
 WHITE="#f8f9ff"
 SOFT="#b1bdcd"
@@ -100,7 +100,7 @@ class Action(QPushButton):
                 glyph(p,self.icon_id,w/2,h/2,11 if self.mode=="close" else 16,ink)
         elif self.mode=="mic":
             if active:
-                box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
+                box(p,R(1,1,w-2,h-2),10,color(WHITE,.1 if self.isDown() else .05))
             cy=h/2
             muted=self.window().hub.data.get("mute")
             glyph(p,0xe720 if not muted else 0xf781,23,cy,18,"#89dec1" if muted==False else "#ffac87")
@@ -111,7 +111,7 @@ class Action(QPushButton):
                 box(p,R(135 if muted else 149,cy-7.5,15,15),7.5,WHITE)
         else:
             if active:
-                box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
+                box(p,R(1,1,w-2,h-2),10,color(WHITE,.1 if self.isDown() else .05))
             icon_ink=ACCENTS[theme_of(self)] if self.tint=="accent" else (self.tint or ("#ffcc80" if self.detail else "#bda6ff"))
             glyph(p,self.icon_id,24,h/2,17,icon_ink)
             label(p,R(47,0,w-80,h),self.text(),14,550)
@@ -198,13 +198,13 @@ class RenameOverlay(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         accent=ACCENTS[theme_of(self)]
-        outer=rounded(R(.5,.5,397,488),25)
+        outer=rounded(R(.5,.5,397,488),12)
         p.setClipPath(outer)
         p.fillRect(self.rect(),color("#090d16",.72))
         card=self.card_rect
-        p.setPen(QPen(color(WHITE,.18),1))
-        p.setBrush(gradient(0,card.top(),0,card.bottom(),"#1e2636","#151a24"))
-        p.drawRoundedRect(card,20,20)
+        p.setPen(QPen(color(WHITE,.15),1))
+        p.setBrush(gradient(0,card.top(),0,card.bottom(),"#22252b","#181a1f"))
+        p.drawRoundedRect(card,14,14)
         box(p,R(42,152,36,36),11,color(accent,.14))
         glyph(p,0xe70f,60,170,16,accent)
         label(p,R(88,150,266,24),"Đổi tên hiển thị",16,650,WHITE)
@@ -232,18 +232,19 @@ class Tabs(QWidget):
             button=QPushButton(name,self)
             button.setCheckable(True)
             init(button,name)
+            button.setFocusPolicy(Qt.TabFocus)
             button.setGeometry(3+72*i,3,72,32)
             button.clicked.connect(lambda checked=False,i=i:owner.tab(i))
             button.setStyleSheet("""QPushButton{background:transparent;border:0;color:#b1bcce;font:600 12px 'Segoe UI';}
             QPushButton:checked,QPushButton:hover{color:white;}
-            QPushButton:focus{border:1px solid #93a4c2;border-radius:11px;}""")
+            QPushButton:focus{border:1px solid #93a4c2;border-radius:7px;}""")
             self.buttons.append(button)
 
     def paintEvent(self,event):
         p=painter(self)
-        box(p,R(0,0,366,38),14,color("#000000",.29))
+        box(p,R(0,0,366,38),10,color("#000000",.28))
         x=3+72*self.pos_anim
-        box(p,R(x+.5,3.5,71,31),11,color("#ffffff",.15),color(WHITE,.09))
+        box(p,R(x+.5,3.5,71,31),7,color("#ffffff",.14),color(WHITE,.08))
         p.end()
 
 class Toggle(QCheckBox):
@@ -268,7 +269,7 @@ class Toggle(QCheckBox):
         if not self.isEnabled():
             p.setOpacity(.48)
         if hover(self):
-            box(p,R(1,1,364,h-2),13,color(WHITE,.045))
+            box(p,R(1,1,364,h-2),10,color(WHITE,.045))
         glyph(p,self.icon_id,24,cy,17,"#88bbff")
         label(p,R(47,0,245,h),self.text(),14,550)
         x=311
@@ -292,7 +293,7 @@ class Output(QComboBox):
         h=self.height()
         cy=h/2
         if hover(self):
-            box(p,R(1,1,364,h-2),13,color(WHITE,.05))
+            box(p,R(1,1,364,h-2),10,color(WHITE,.05))
         glyph(p,0xe767,24,cy,18,"#8bc6ff")
         label(p,R(47,cy-23,260,20),"Đầu ra âm thanh",12,450,SOFT)
         label(p,R(47,cy-5,285,28),self.currentText() or "Chọn thiết bị",15,600)
@@ -310,9 +311,9 @@ class Light(QSlider):
     def paintEvent(self,event):
         p=painter(self)
         w,h=self.width(),self.height()
-        box(p,R(0,0,w,h),16,color(WHITE,.125 if hover(self) else .095))
+        box(p,R(0,0,w,h),11,color(WHITE,.11 if hover(self) else .08),color(WHITE,.06))
         if self.isEnabled():
-            p.setClipPath(rounded(R(0,0,w,h),16))
+            p.setClipPath(rounded(R(0,0,w,h),11))
             end=46+(w-46)*self.value()/100
             p.fillRect(R(0,0,end,h),gradient(0,0,w,0,"#fff8e5","#ffce84"))
             if self.value()<99:
@@ -353,7 +354,7 @@ class Page(QWidget):
         p=painter(self)
         if self.page==0:
             for y,h in [(0,134),(222,114)]:
-                box(p,R(0,y,366,h),17,color(WHITE,.064))
+                box(p,R(0,y,366,h),11,color(WHITE,.055),color(WHITE,.06))
             for y in (66,279):
                 p.fillRect(R(46,y,305,.85),color(WHITE,.095))
             p.fillRect(R(180,79,1,40),color(WHITE,.11))
@@ -374,7 +375,7 @@ class Page(QWidget):
                 box(p,R(157+i*14,150,10,5),2.5,accent if i<=(f.round-1)%4 else color(WHITE,.18))
             label(p,R(0,298,366,25),"25 phút tập trung  ·  5 phút nghỉ  ·  Nghỉ dài sau 4 phiên",12,450,SOFT,True)
         elif self.page==3:
-            box(p,R(0,0,366,47),15,color(WHITE,.064))
+            box(p,R(0,0,366,47),11,color(WHITE,.055),color(WHITE,.06))
             hist=self.panel.hub.history
             if not hist.items:
                 spot(p,183,157,87,ACCENTS[self.panel.hub.bar.theme],.1)
@@ -397,21 +398,17 @@ class Backdrop(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         theme=self.panel.hub.bar.theme
-        edge=rounded(R(.5,.5,397,488),25)
+        edge=rounded(R(.5,.5,397,488),12)
         p.setClipPath(edge)
-        p.fillRect(self.rect(),gradient(0,120,0,488,"#1c2331","#141820","#11141a"))
+        p.fillRect(self.rect(),color("#1c1e22",.93))
+        p.fillRect(self.rect(),gradient(0,0,0,488,color("white",.035),color("white",0),color("black",.14)))
         ratio=self.devicePixelRatioF()
         if self.season!=(theme,ratio):
-            self.cached=QPixmap(round(398*ratio),round(125*ratio))
+            self.cached=QPixmap(round(398*ratio),round(128*ratio))
             self.cached.setDevicePixelRatio(ratio)
             self.cached.fill(Qt.transparent)
             q=painter(self.cached)
-            q.save()
-            q.scale(.76,.74)
-            panorama(q,theme)
-            q.restore()
-            q.fillRect(R(0,0,398,125),gradient(0,46,0,109,color("#1c2331",0),"#1c2331"))
-            q.fillRect(R(0,0,398,125),gradient(88,0,249,0,color("#1c2331",0),"#1c2331"))
+            dissolved_panorama(q,398,128,theme,ratio,base_alpha=0.94,scale_h=142,fade_bottom=True)
             q.end()
             self.season=(theme,ratio)
         p.drawPixmap(0,0,self.cached)
@@ -427,7 +424,7 @@ class Backdrop(QWidget):
             if self.ac:
                 glyph(p,0xe945,x+12.5,y+7,10,"#102827")
         p.setClipping(False)
-        p.setPen(QPen(color(WHITE,.17),1))
+        p.setPen(QPen(color(WHITE,.13),1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(edge)
         p.end()

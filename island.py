@@ -93,7 +93,9 @@ class Surface(QWidget):
             q=QPainter(self.background)
             smooth(q)
             if panel:
-                landscape(q,self.width(),self.height(),index,True)
+                q.fillRect(R(0,0,self.width(),self.height()),color("#1c1e22",.93))
+                dissolved_panorama(q,self.width(),self.height(),index,dpr,base_alpha=0.90)
+                q.fillRect(R(0,0,self.width(),self.height()),gradient(0,0,0,self.height(),color("white",.04),color("white",0),color("black",.14)))
             else:
                 taskbar_backdrop(q,self.width(),self.height(),index,dpr,docked,playing)
             q.end()
@@ -138,7 +140,7 @@ class Card(Surface):
             p.translate(0,h)
             p.scale(.95+.05*self.amount,.95+.05*self.amount)
             p.translate(0,-h)
-        edge=rounded(R(.5,.5,w-1,h-1),28)
+        edge=rounded(R(.5,.5,w-1,h-1),12)
         p.setClipPath(edge)
         self.backdrop(p,b.theme,True)
         live(p,w,h,b.theme,b.phase,b.power,True)
@@ -185,9 +187,9 @@ class Card(Surface):
                 x=209+i*109
                 r=R(x,91,102,35)
                 self.hit[name]=r
-                p.setPen(QPen(color("white",.20),1))
-                p.setBrush(color("white",.22 if self.hover==name else .105))
-                p.drawRoundedRect(r,14,14)
+                p.setPen(QPen(color("white",.16),1))
+                p.setBrush(color("white",.18 if self.hover==name else .085))
+                p.drawRoundedRect(r,10,10)
                 label(p,r,name,13,600,"white",True)
             label(p,R(18,148,167,30),THEMES[b.theme][0],13,500,color("white",.86))
             for i,theme in enumerate(THEMES):
@@ -204,7 +206,7 @@ class Card(Surface):
                     p.setBrush(Qt.NoBrush)
                     p.drawEllipse(P(x,162),12,12)
         p.setClipping(False)
-        p.setPen(QPen(color("white",.22),1))
+        p.setPen(QPen(color("white",.13),1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(edge)
 
