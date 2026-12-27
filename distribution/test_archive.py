@@ -4,7 +4,7 @@ here=Path(__file__).resolve().parent
 root=here.parent
 archive=root/"dist/Kenamic-Windows11-x64.zip"
 with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cài Kenamic ") as folder:
-    base=Path(folder)
+    base=Path(folder).resolve()
     assert z.testzip() is None
     names=z.namelist()
     print(len(names),"files, longest relative path",max(map(len,names)),flush=True)

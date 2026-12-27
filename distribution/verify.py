@@ -19,7 +19,7 @@ if len(sys.argv)==1:
     assert window.grab().save(str(source.parent/"test-installer.png"))
     import shutil
     with tempfile.TemporaryDirectory(prefix="Kenamic cài thử ") as td:
-        base=Path(td)
+        base=Path(td).resolve()
         prefix=base/"Chương trình"/"Kenamic"
         folders={f:base/f for f in ("Programs","Startup","Desktop")}
         install(prefix,folders,True,True,True)

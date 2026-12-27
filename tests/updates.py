@@ -171,7 +171,8 @@ def test_ui(td):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    td = Path(tmp)
+    # Match the application's canonical ROOT even when TEMP uses an 8.3 alias.
+    td = Path(tmp).resolve()
     test_files(td)
     if "--signed" in sys.argv:
         test_signed(td)
