@@ -97,12 +97,23 @@ assert h.event[0]=="zalo"
 h.activate()
 assert h.zalo.actions.get_nowait()=="Demo"
 print("Battery, mic, connection and Zalo action routing OK")
-for i in range(4):
-    b.theme=i
-    b.resize(176,38)
-    b.grab()
-    img=b.background.toImage()
-    for x in range(89,img.width()-2):
-        delta=abs(img.pixelColor(x,10).lightness()-img.pixelColor(x+1,10).lightness())
-        assert delta<4,(x,delta)
-print("All four backgrounds passed seam check")
+for docked,size in ((True,(216,47)),(False,(188,38))):
+    for i in range(4):
+        b.theme=i
+        b.docked=docked
+        b.resize(*size)
+        b.grab()
+        comp=QPixmap(b.background.size())
+        comp.setDevicePixelRatio(b.background.devicePixelRatio())
+        comp.fill(QColor("#202120"))
+        cp=QPainter(comp)
+        cp.drawPixmap(0,0,b.background)
+        cp.end()
+        img=comp.toImage()
+        dpr=comp.devicePixelRatio()
+        y=round(10*dpr)
+        end_x=size[0]-(2 if docked else size[1]/2+2)
+        for x in range(round(89*dpr),round(end_x*dpr)):
+            delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
+            assert delta<4,(docked,i,x,delta)
+print("All four backgrounds passed seam check (docked & floating)")

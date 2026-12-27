@@ -27,7 +27,7 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
         assert not bar.settings.contains("floating")
     print("Missing layout, auto-hidden taskbar, left alignment and late Explorer OK")
     bar.place(*valid)
-    assert bar.isVisible() and bar.x()==11 and bar.y()>=screen.geometry().height()-49
+    assert bar.isVisible() and bar.x()==0 and bar.docked and bar.y()>=screen.geometry().height()-49
     full.return_value = True
     bar.place(*valid)
     assert not bar.isVisible()

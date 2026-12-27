@@ -31,7 +31,7 @@ def test_files(td):
         reject(lambda: core.version(bad))
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as z:
-        z.writestr("HeiuNG/../outside", "stop")
+        z.writestr("Kenamic/../outside", "stop")
     reject(lambda: core.unpack(archive.getvalue(), td/"unsafe"))
     assert not (td/"outside").exists()
     job = td/"job"
@@ -66,7 +66,7 @@ def test_signed(td):
     bad = json.loads(raw)
     bad["payload"] = base64.b64encode(base64.b64decode(bad["payload"]) + b" ").decode()
     reject(lambda: core.manifest(json.dumps(bad)))
-    exe = (root/"dist/HeiuNG-Setup.exe").read_bytes()
+    exe = (root/"dist/Kenamic-Setup.exe").read_bytes()
     assert hashlib.sha256(exe).hexdigest() == info["setupSha256"]
     with (root/"dist"/core.ARCHIVE).open("rb") as stream:
         body = core.receive(stream, info, lambda pct: None)
@@ -94,7 +94,7 @@ def test_ui(td):
     def click(button):
         QTest.mouseClick(button, Qt.LeftButton, pos=button.rect().center())
         QTest.qWait(250)
-    info = dict(version="1.2.0", notes="• Thêm cảnh phố đêm Hà Nội\n• Cải thiện chuyển động trên Taskbar", size=31000000)
+    info = dict(version="9.9.9", notes="• Thêm cảnh phố đêm Hà Nội\n• Cải thiện chuyển động trên Taskbar", size=31000000)
     with patch.object(core, "installed", return_value=True), patch.object(core, "latest", return_value=(info, b"demo")):
         click(panel.tabs[3])
         assert panel.pages.currentIndex() == 3 and u.phase == "available"

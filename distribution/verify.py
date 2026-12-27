@@ -18,20 +18,20 @@ if len(sys.argv)==1:
     window=Setup()
     assert window.grab().save(str(source.parent/"test-installer.png"))
     import shutil
-    with tempfile.TemporaryDirectory(prefix="HeiuNG cài thử ") as td:
+    with tempfile.TemporaryDirectory(prefix="Kenamic cài thử ") as td:
         base=Path(td)
-        prefix=base/"Chương trình"/"HeiuNG"
+        prefix=base/"Chương trình"/"Kenamic"
         folders={f:base/f for f in ("Programs","Startup","Desktop")}
         install(prefix,folders,True,True,True)
         for key in folders:
-            link=shortcut(folders[key]/"HeiuNG.lnk")
+            link=shortcut(folders[key]/"Kenamic.lnk")
             assert Path(link.GetPath(0)).samefile(prefix/"runtime/pythonw.exe")
             assert str(prefix/"island.py") in link.GetArguments()
         assert (prefix/"extension/manifest.json").exists()
         shutil.copyfile(__file__,prefix/"verify.py")
         subprocess.run([prefix/"runtime/python.exe","-B",prefix/"verify.py","--installed"],cwd=prefix,check=True,timeout=45)
         install(prefix,folders,False,False,False)
-        assert not (folders["Startup"]/"HeiuNG.lnk").exists()
+        assert not (folders["Startup"]/"Kenamic.lnk").exists()
         assert not QSettings(str(prefix/"preferences.ini"),QSettings.IniFormat).value("history",True,type=bool)
     print("Installer, relocation, update, shortcuts and settings verified.")
 else:

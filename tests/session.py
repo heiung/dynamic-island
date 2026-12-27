@@ -19,7 +19,7 @@ from datetime import timedelta
 
 def caption(origin):
     conn=http.client.HTTPConnection("127.0.0.1",PORT,timeout=2)
-    conn.request("POST","/line",json.dumps(dict(title="HeiuNG Test",artist="Local",site="YouTube",line="Thử đồng bộ phụ đề")),{"Content-Type":"application/json","Origin":origin})
+    conn.request("POST","/line",json.dumps(dict(title="Kenamic Test",artist="Local",site="YouTube",line="Thử đồng bộ phụ đề")),{"Content-Type":"application/json","Origin":origin})
     status=conn.getresponse().status
     conn.close()
     return status
@@ -46,7 +46,7 @@ async def main():
     seek=ctl.add_playback_position_change_requested(seeked)
     updater=ctl.display_updater
     updater.type=MediaPlaybackType.MUSIC
-    updater.music_properties.title="HeiuNG Test"
+    updater.music_properties.title="Kenamic Test"
     updater.music_properties.artist="Local"
     updater.thumbnail=RandomAccessStreamReference.create_from_file(await StorageFile.get_file_from_path_async(str(root/"hanoi.png")))
     updater.update()
@@ -57,14 +57,14 @@ async def main():
     ctl.playback_status=Status.PLAYING
     listener=Media()
     samples=[]
-    listener.update.connect(lambda tr: samples.append(tr.elapsed()) if tr.title=="HeiuNG Test" else None,Qt.DirectConnection)
+    listener.update.connect(lambda tr: samples.append(tr.elapsed()) if tr.title=="Kenamic Test" else None,Qt.DirectConnection)
     task=asyncio.create_task(listener.run())
     try:
         await asyncio.sleep(1.6)
         s=mgr.get_current_session()
         assert s
         props=await s.try_get_media_properties_async()
-        assert props.title=="HeiuNG Test"
+        assert props.title=="Kenamic Test"
         print("SMTC",props.title,s.get_playback_info().playback_status,s.get_timeline_properties().position)
         assert await artwork(props.thumbnail)
         print("Thumbnail OK")
@@ -72,7 +72,7 @@ async def main():
         print("Elapsed from repeated native samples:",[round(v,2) for v in samples])
         assert len(samples)>2 and samples[-1]-samples[0]>1.5
         assert all(a<b for a,b in zip(samples,samples[1:]))
-        assert (await s.try_get_media_properties_async()).title=="HeiuNG Test"
+        assert (await s.try_get_media_properties_async()).title=="Kenamic Test"
         for action in ("toggle_play_pause","skip_next","skip_previous","pause","play"):
             if action=="play":
                 ctl.playback_status=Status.PAUSED

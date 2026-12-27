@@ -4,13 +4,13 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("HeiuNG")]
-[assembly: AssemblyProduct("HeiuNG")]
-[assembly: AssemblyDescription("HeiuNG - Bốn mùa Hà Nội")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyTitle("Kenamic")]
+[assembly: AssemblyProduct("Kenamic")]
+[assembly: AssemblyDescription("Kenamic - Bốn mùa Hà Nội")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
-internal static class HeiuNG {
+internal static class Kenamic {
     [STAThread]
     static int Main(string[] args) {
         string dir = AppDomain.CurrentDomain.BaseDirectory;
@@ -21,7 +21,7 @@ internal static class HeiuNG {
                      @"runtime\python314._pth", @"runtime\Lib\encodings\__init__.py",
                      @".deps\PySide6\plugins\platforms\qwindows.dll", @"island.py"}) {
                 if (!File.Exists(Path.Combine(dir, file)))
-                    throw new FileNotFoundException("Thiếu " + file + ". Hãy chạy lại HeiuNG-Setup.exe.");
+                    throw new FileNotFoundException("Thiếu " + file + ". Hãy chạy lại Kenamic-Setup.exe.");
             }
             if (args.Length == 1 && args[0] == "--check") return 0;
             ProcessStartInfo info = new ProcessStartInfo(runtime, "-B \"" + entry + "\"");
@@ -32,12 +32,12 @@ internal static class HeiuNG {
             info.EnvironmentVariables["QT_PLUGIN_PATH"] = Path.Combine(dir, @".deps\PySide6\plugins");
             using (Process proc = Process.Start(info)) {
                 if (proc.WaitForExit(15000) && proc.ExitCode != 0 && proc.ExitCode != 76)
-                    throw new Exception("Không thể mở HeiuNG (0x" + proc.ExitCode.ToString("X8") +
-                                        ").\nNhật ký: " + Path.Combine(dir,"HeiuNG.log"));
+                    throw new Exception("Không thể mở Kenamic (0x" + proc.ExitCode.ToString("X8") +
+                                        ").\nNhật ký: " + Path.Combine(dir,"Kenamic.log"));
             }
             return 0;
         } catch (Exception e) {
-            MessageBox.Show(e.Message,"HeiuNG",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            MessageBox.Show(e.Message,"Kenamic",MessageBoxButtons.OK,MessageBoxIcon.Error);
             return 1;
         }
     }

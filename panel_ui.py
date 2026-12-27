@@ -2,8 +2,8 @@
 from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
 from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
-    QComboBox,QLabel,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
-from scenes import R,P,rounded,font,label,color,panorama,gradient,spot,THEMES
+    QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
+from scenes import R,P,rounded,font,label,color,panorama,gradient,spot,THEMES,APP_NAME
 
 WHITE="#f8f9ff"
 SOFT="#b1bdcd"
@@ -56,11 +56,20 @@ def init(w,desc):
     if isinstance(w,QPushButton):
         w.setAutoDefault(False)
 
+def theme_of(w):
+    win=w.window()
+    if hasattr(win,"theme_index"):
+        return win.theme_index()
+    if hasattr(win,"hub"):
+        return win.hub.bar.theme
+    return 0
+
 class Action(QPushButton):
-    def __init__(self,parent,rect,name,clicked,icon,mode="row"):
+    def __init__(self,parent,rect,name,clicked,icon,mode="row",tint=None):
         super().__init__(name,parent)
         init(self,name)
         self.mode,self.icon_id=mode,icon
+        self.tint=tint
         self.detail=""
         self.setGeometry(*rect)
         self.clicked.connect(clicked)
@@ -72,15 +81,18 @@ class Action(QPushButton):
         w,h=self.width(),self.height()
         ink=WHITE if self.isEnabled() else "#747f92"
         active=hover(self) and self.isEnabled()
-        if self.mode in ("circle","close","primary"):
+        if self.mode in ("circle","close","primary","soft"):
             main=self.mode=="primary"
-            c=ACCENTS[self.window().hub.bar.theme] if main else color(WHITE,.17 if active else .09)
+            soft=self.mode=="soft"
+            c=ACCENTS[theme_of(self)] if main else color(WHITE,(.16 if active else .09) if soft else (.17 if active else .09))
             if self.isDown():
                 c=QColor(c).darker(120)
             box(p,R(0,0,w,h),h/2,c)
             if main:
                 glyph(p,self.icon_id,26,h/2,15,"#101725")
                 label(p,R(33,0,w-48,h),self.text(),14,650,"#101725",True)
+            elif soft:
+                label(p,R(10,0,w-20,h),self.text(),14,600,ink,True)
             else:
                 glyph(p,self.icon_id,w/2,h/2,11 if self.mode=="close" else 16,ink)
         elif self.mode=="mic":
@@ -96,7 +108,8 @@ class Action(QPushButton):
         else:
             if active:
                 box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
-            glyph(p,self.icon_id,24,h/2,17,"#ffcc80" if self.detail else "#bda6ff")
+            icon_ink=ACCENTS[theme_of(self)] if self.tint=="accent" else (self.tint or ("#ffcc80" if self.detail else "#bda6ff"))
+            glyph(p,self.icon_id,24,h/2,17,icon_ink)
             label(p,R(47,0,w-80,h),self.text(),14,550)
             if self.detail:
                 p.setFont(font(13,450))
@@ -104,6 +117,107 @@ class Action(QPushButton):
                 p.drawText(R(164,0,w-198,h),Qt.AlignVCenter|Qt.AlignRight,self.detail)
             glyph(p,0xe76c,w-19,h/2,11,SOFT)
         p.end()
+
+class BrandButton(QPushButton):
+    def __init__(self,parent,clicked):
+        super().__init__(parent)
+        init(self,"Đổi tên hiển thị")
+        self.setToolTip("Đổi tên hiển thị")
+        self.setGeometry(138,14,122,34)
+        self.clicked.connect(clicked)
+
+    def set_width(self,has_battery):
+        self.setGeometry(138,14,122 if has_battery else 200,34)
+
+    def paintEvent(self,event):
+        p=painter(self)
+        w,h=self.width(),self.height()
+        name=self.window().hub.bar.brand
+        hovered=hover(self)
+        if hovered:
+            box(p,R(0,0,w,h),10,color(WHITE,.11 if self.isDown() else .07),color(WHITE,.12))
+        label(p,R(6,1,max(20,w-(28 if hovered else 8)),32),name,20,700,WHITE)
+        if hovered:
+            tw=min(QFontMetricsF(font(20,700)).horizontalAdvance(name),max(0,w-30))
+            glyph(p,0xe70f,6+tw+13,17,12,color(WHITE,.75))
+        p.end()
+
+class RenameOverlay(QWidget):
+    def __init__(self,panel):
+        super().__init__(panel)
+        self.panel=panel
+        self.card_rect=R(24,134,350,214)
+        self.setGeometry(0,0,398,489)
+        self.hide()
+        self.input=QLineEdit(self)
+        self.input.setGeometry(42,204,314,42)
+        self.input.setMaxLength(24)
+        self.input.setPlaceholderText(APP_NAME)
+        self.input.setAccessibleName("Tên hiển thị")
+        self.input.textChanged.connect(lambda _:self.update())
+        self.input.returnPressed.connect(self.submit)
+        self.reset_btn=Action(self,(42,286,40,40),"Đặt lại về "+APP_NAME,self.reset_default,0xe72c,"circle")
+        self.cancel_btn=Action(self,(92,286,114,40),"Hủy",self.cancel,0,"soft")
+        self.save_btn=Action(self,(216,286,140,40),"Lưu tên",self.submit,0xe73e,"primary")
+        self.refresh_theme()
+
+    def refresh_theme(self):
+        accent=ACCENTS[theme_of(self)]
+        self.input.setStyleSheet(f"""QLineEdit{{background:#101520;color:#f8f9ff;border:1.5px solid #39455b;
+            border-radius:12px;padding:0 13px;font:600 14px 'Segoe UI Variable Display','Segoe UI';
+            selection-background-color:#364664;}}
+            QLineEdit:focus{{border-color:{accent};}}""")
+        for btn in (self.reset_btn,self.cancel_btn,self.save_btn):
+            btn.update()
+        self.update()
+
+    def open(self,current_name):
+        self.refresh_theme()
+        self.input.setText(current_name)
+        self.input.selectAll()
+        self.show()
+        self.raise_()
+        self.input.setFocus()
+
+    def cancel(self):
+        self.hide()
+        self.panel.setFocus()
+
+    def reset_default(self):
+        self.input.setText(APP_NAME)
+        self.input.selectAll()
+        self.input.setFocus()
+
+    def submit(self):
+        text=self.input.text()
+        self.hide()
+        self.panel.apply_rename(text)
+
+    def paintEvent(self,event):
+        p=painter(self)
+        accent=ACCENTS[theme_of(self)]
+        outer=rounded(R(.5,.5,397,488),25)
+        p.setClipPath(outer)
+        p.fillRect(self.rect(),color("#090d16",.72))
+        card=self.card_rect
+        p.setPen(QPen(color(WHITE,.18),1))
+        p.setBrush(gradient(0,card.top(),0,card.bottom(),"#1e2636","#151a24"))
+        p.drawRoundedRect(card,20,20)
+        box(p,R(42,152,36,36),11,color(accent,.14))
+        glyph(p,0xe70f,60,170,16,accent)
+        label(p,R(88,150,266,24),"Đổi tên hiển thị",16,650,WHITE)
+        label(p,R(88,172,266,18),"Hiển thị trên Island, bảng điều khiển và khay",12,450,SOFT)
+        label(p,R(44,252,262,20),"Để trống để dùng mặc định "+APP_NAME,12,450,SOFT)
+        p.setFont(font(12,500))
+        p.setPen(QColor(SOFT))
+        p.drawText(R(306,252,50,20),Qt.AlignVCenter|Qt.AlignRight,f"{len(self.input.text().strip())}/24")
+        p.end()
+
+    def mousePressEvent(self,e):
+        if e.button()==Qt.LeftButton and not self.card_rect.contains(e.position()):
+            self.cancel()
+            return
+        super().mousePressEvent(e)
 
 class Tabs(QWidget):
     def __init__(self,owner):
@@ -232,43 +346,43 @@ class Page(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         if self.page==0:
-            for y,h in [(0,123),(194,95)]:
+            for y,h in [(0,123),(194,143)]:
                 box(p,R(0,y,366,h),17,color(WHITE,.064))
-            for y in (58,241):
+            for y in (58,241,289):
                 p.fillRect(R(46,y,305,.85),color(WHITE,.095))
             p.fillRect(R(180,71,1,38),color(WHITE,.11))
         elif self.page==1:
             f=self.panel.hub.focus
             accent=ACCENTS[self.panel.hub.bar.theme]
-            spot(p,183,95,102,accent,.09)
+            spot(p,183,111,102,accent,.09)
             p.setBrush(Qt.NoBrush)
             p.setPen(QPen(color(WHITE,.10),5))
-            ring=R(98,10,170,170)
+            ring=R(98,26,170,170)
             p.drawEllipse(ring)
             ratio=f.remaining()/f.duration() if f.active() else 1.
             p.setPen(QPen(QColor(accent),5,Qt.SolidLine,Qt.RoundCap))
             p.drawArc(ring,90*16,-round(360*16*ratio))
-            label(p,R(80,43,206,26),f.stage(),13,600,accent,True)
-            label(p,R(72,64,222,56),f.text(),39,650,WHITE,True)
+            label(p,R(80,59,206,26),f.stage(),13,600,accent,True)
+            label(p,R(72,80,222,56),f.text(),39,650,WHITE,True)
             for i in range(4):
-                box(p,R(157+i*14,134,10,5),2.5,accent if i<=(f.round-1)%4 else color(WHITE,.18))
-            label(p,R(0,259,366,25),"25 phút tập trung  ·  5 phút nghỉ  ·  Nghỉ dài sau 4 phiên",12,450,SOFT,True)
+                box(p,R(157+i*14,150,10,5),2.5,accent if i<=(f.round-1)%4 else color(WHITE,.18))
+            label(p,R(0,298,366,25),"25 phút tập trung  ·  5 phút nghỉ  ·  Nghỉ dài sau 4 phiên",12,450,SOFT,True)
         else:
             box(p,R(0,0,366,47),15,color(WHITE,.064))
             hist=self.panel.hub.history
             if not hist.items:
-                spot(p,183,135,87,ACCENTS[self.panel.hub.bar.theme],.1)
-                glyph(p,0xe8c8,183,119,32,ACCENTS[self.panel.hub.bar.theme])
-                label(p,R(0,146,366,28),"Chưa có bản sao" if hist.enabled else "Lịch sử đang tắt",16,600,WHITE,True)
-                label(p,R(0,175,366,21),"Sao chép văn bản hoặc ảnh để lưu tại đây." if hist.enabled else "Bật để lưu các bản sao mới trong RAM.",13,450,SOFT,True)
-            label(p,R(8,248,255,36),"Tối đa 20 mục  ·  Tự xóa sau 30 phút",12,450,SOFT)
+                spot(p,183,157,87,ACCENTS[self.panel.hub.bar.theme],.1)
+                glyph(p,0xe8c8,183,141,32,ACCENTS[self.panel.hub.bar.theme])
+                label(p,R(0,168,366,28),"Chưa có bản sao" if hist.enabled else "Lịch sử đang tắt",16,600,WHITE,True)
+                label(p,R(0,197,366,21),"Sao chép văn bản hoặc ảnh để lưu tại đây." if hist.enabled else "Bật để lưu các bản sao mới trong RAM.",13,450,SOFT,True)
+            label(p,R(8,296,255,36),"Tối đa 20 mục  ·  Tự xóa sau 30 phút",12,450,SOFT)
         p.end()
 
 class Backdrop(QWidget):
     def __init__(self,panel):
         super().__init__(panel)
         self.panel=panel
-        self.setGeometry(0,0,398,441)
+        self.setGeometry(0,0,398,489)
         self.cached=None
         self.season=None
         self.level=None
@@ -277,9 +391,9 @@ class Backdrop(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         theme=self.panel.hub.bar.theme
-        edge=rounded(R(.5,.5,397,440),25)
+        edge=rounded(R(.5,.5,397,488),25)
         p.setClipPath(edge)
-        p.fillRect(self.rect(),gradient(0,120,0,440,"#1c2331","#141820","#11141a"))
+        p.fillRect(self.rect(),gradient(0,120,0,488,"#1c2331","#141820","#11141a"))
         ratio=self.devicePixelRatioF()
         if self.season!=(theme,ratio):
             self.cached=QPixmap(round(398*ratio),round(125*ratio))
@@ -295,7 +409,6 @@ class Backdrop(QWidget):
             q.end()
             self.season=(theme,ratio)
         p.drawPixmap(0,0,self.cached)
-        label(p,R(144,15,116,32),"HeiuNG",20,700)
         caption=THEMES[theme][0].split(" · ")
         label(p,R(145,44,179,21),caption[1]+"  ·  "+caption[0],12,500,SOFT)
         if self.level is not None:

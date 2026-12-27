@@ -1,4 +1,4 @@
-"""HeiuNG quick controls and time-limited Island events."""
+"""Kenamic quick controls and time-limited Island events."""
 import math
 import os
 from time import monotonic
@@ -209,49 +209,64 @@ class Hub(QObject):
             "battery":("#ffba79","\ue850"),"mic":("#f9bbec","\ue720")}[kind]
         elapsed=monotonic()-self.start_time
         scale=1 if self.bar.reduce else 1-.32*math.exp(-9*elapsed)*math.cos(16*elapsed)
+        docked=getattr(self.bar,"docked",False)
+        if docked:
+            p.setPen(QPen(color(accent,.28),1))
+            p.setBrush(color("#14171f",.88))
+            p.drawRoundedRect(R(4.5,4.5,w-9,h-9),8,8)
+            cx=25
+            tx=47
+            tw=w-58
+        else:
+            p.setPen(Qt.NoPen)
+            p.setBrush(color("#0b0d1d",.74))
+            p.drawRoundedRect(R(0,0,w,h),h/2,h/2)
+            cx=21
+            tx=43
+            tw=w-54
         p.setPen(Qt.NoPen)
-        p.setBrush(color("#0b0d1d",.74))
-        p.drawRoundedRect(R(0,0,w,h),h/2,h/2)
         p.setBrush(color(accent,.21))
-        p.drawEllipse(P(21,h/2),14*scale,14*scale)
+        p.drawEllipse(P(cx,h/2),14*scale,14*scale)
         f=font(round(15*scale))
         if kind!="zalo":
             f.setFamily("Segoe Fluent Icons")
         p.setFont(f)
         p.setPen(QColor(accent))
-        p.drawText(R(5,0,32,h),Qt.AlignCenter,symbol)
+        p.drawText(R(cx-16,0,32,h),Qt.AlignCenter,symbol)
         if kind=="update" and self.updates.phase=="downloading":
             n=self.updates.percent
             detail=f"{n}%  ·  Đang tải xuống" if n<100 else "Đang xác minh bản cập nhật"
-            title="HeiuNG "+self.updates.info["version"]
+            title=self.bar.brand+" "+self.updates.info["version"]
             p.setBrush(Qt.NoBrush)
             p.setPen(QPen(QColor(accent),2,Qt.SolidLine,Qt.RoundCap))
-            p.drawArc(R(7,h/2-14,28,28),90*16,-round(57.6*n))
+            p.drawArc(R(cx-14,h/2-14,28,28),90*16,-round(57.6*n))
         if w>92:
-            label(p,R(43,1,w-54,17),title,12,700,accent)
-            label(p,R(43,16,w-54,h-17),detail,12,500)
+            y_off=4 if docked else 1
+            label(p,R(tx,y_off,tw,17),title,12,700,accent)
+            label(p,R(tx,y_off+15,tw,h-y_off-18 if docked else h-17),detail,12,500)
         if kind=="audio" and not self.bar.reduce:
             for i in range(2):
                 t=(elapsed*.83+i*.5)%1
                 p.setPen(QPen(color(accent,.46*(1-t)),1))
                 p.setBrush(Qt.NoBrush)
-                p.drawEllipse(P(21,h/2),12+8*t,12+8*t)
+                p.drawEllipse(P(cx,h/2),12+8*t,12+8*t)
 
-from panel_ui import Backdrop,Tabs,Page,Toggle,Output,Light,Action,move_to
+from panel_ui import Backdrop,Tabs,Page,Toggle,Output,Light,Action,BrandButton,RenameOverlay,move_to
 
 class Panel(QDialog):
     def __init__(self,hub):
         super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
         self.hub=hub
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("HeiuNG · Tiện ích")
-        self.setFixedSize(398,441)
+        self.setWindowTitle(f"{hub.bar.brand} · Tiện ích")
+        self.setFixedSize(398,489)
         self.backdrop=Backdrop(self)
+        self.brand_btn=BrandButton(self,self.start_rename)
         self.close_btn=Action(self,(349,24,31,31),"Đóng",self.hide,0xe711,"close")
         self.strip=Tabs(self)
         self.tabs=self.strip.buttons
         self.pages=QStackedWidget(self)
-        self.pages.setGeometry(16,136,366,289)
+        self.pages.setGeometry(16,136,366,337)
         dev=Page(self,0)
         self.out=Output(dev)
         self.out.activated.connect(self.output)
@@ -266,14 +281,15 @@ class Panel(QDialog):
         self.light.valueChanged.connect(self.light_changed)
         self.path=Action(dev,(0,194,366,47),"Thư mục tải",self.folder,0xe896)
         self.zalo=Toggle(dev,242,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd)
+        self.rename_btn=Action(dev,(0,290,366,47),"Tên hiển thị",self.start_rename,0xe70f,tint="accent")
         focus=Page(self,1)
-        self.play=Action(focus,(109,201,148,43),"Bắt đầu",self.toggle,0xe768,"primary")
-        self.skip=Action(focus,(270,201,43,43),"Tiếp theo",self.next,0xe893,"circle")
-        self.restart=Action(focus,(53,201,43,43),"Đặt lại",self.reset,0xe72c,"circle")
+        self.play=Action(focus,(109,226,148,43),"Bắt đầu",self.toggle,0xe768,"primary")
+        self.skip=Action(focus,(270,226,43,43),"Tiếp theo",self.next,0xe893,"circle")
+        self.restart=Action(focus,(53,226,43,43),"Đặt lại",self.reset,0xe72c,"circle")
         clips=Page(self,2)
         self.enabled=Toggle(clips,0,"Lịch sử sao chép",hub.history.enabled,self.history_toggle,0xe8c8)
         self.list=QListWidget(clips)
-        self.list.setGeometry(0,58,366,184)
+        self.list.setGeometry(0,58,366,232)
         self.list.setIconSize(QSize(60,35))
         self.list.setCursor(Qt.PointingHandCursor)
         self.list.setStyleSheet("""QListWidget{background:#20252e;color:white;border:0;border-radius:13px;
@@ -284,7 +300,7 @@ class Panel(QDialog):
             QScrollBar::handle:vertical {background:#576071;border-radius:3px;}""")
         self.list.itemClicked.connect(self.select)
         self.clear_btn=QPushButton("Xóa lịch sử",clips)
-        self.clear_btn.setGeometry(267,249,99,34)
+        self.clear_btn.setGeometry(267,297,99,34)
         self.clear_btn.setAutoDefault(False)
         self.clear_btn.setCursor(Qt.PointingHandCursor)
         self.clear_btn.setStyleSheet("""QPushButton{background:#2e242d;color:#ffb3b6;border-radius:11px;font:600 12px 'Segoe UI';}
@@ -294,9 +310,13 @@ class Panel(QDialog):
         self.refresh_list()
         self.last_out=None
         self.update_page=UpdatePage(self)
+        self.rename_overlay=RenameOverlay(self)
+        self.refresh_brand()
         self.tab(0)
 
     def tab(self,i):
+        if self.rename_overlay.isVisible():
+            self.rename_overlay.hide()
         self.pages.setCurrentIndex(i)
         if i==3 and self.hub.updates.phase=="idle":
             self.hub.updates.check()
@@ -305,12 +325,41 @@ class Panel(QDialog):
         move_to(self.strip,i)
         self.refresh_focus()
 
+    def start_rename(self):
+        self.rename_overlay.open(self.hub.bar.brand)
+
+    def apply_rename(self,value):
+        self.hub.bar.set_brand(value)
+
+    def refresh_brand(self):
+        name=self.hub.bar.brand
+        self.setWindowTitle(f"{name} · Tiện ích")
+        self.rename_btn.detail=self.rename_btn.fontMetrics().elidedText(name,Qt.ElideRight,155)
+        self.rename_btn.setToolTip(f"Tên hiển thị: {name}")
+        self.brand_btn.update()
+        self.rename_btn.update()
+        self.update_page.refresh()
+
+    def refresh_theme(self):
+        self.backdrop.season=None
+        self.backdrop.update()
+        self.brand_btn.update()
+        self.rename_btn.update()
+        self.play.update()
+        self.update_page.action.update()
+        self.rename_overlay.refresh_theme()
+        for i in range(self.pages.count()):
+            self.pages.widget(i).update()
+        self.update()
+
     def sync(self):
         data=self.hub.data
         level,ac=data.get("power",(None,False))
         self.backdrop.level,self.backdrop.ac=level,ac
         self.backdrop.setToolTip("Đang cắm sạc" if ac else "Đang dùng pin")
         self.backdrop.update()
+        self.brand_btn.set_width(level is not None)
+        self.refresh_brand()
         self.pages.widget(0).update()
         self.mic.setEnabled(data.get("mute") is not None)
         self.mic.setToolTip("Bật micro" if data.get("mute") else "Tắt micro")
@@ -420,6 +469,17 @@ class Panel(QDialog):
         if 0<=i<len(self.hub.history.items):
             self.hub.history.select(i)
             self.hide()
+
+    def reject(self):
+        if self.rename_overlay.isVisible():
+            self.rename_overlay.cancel()
+            return
+        super().reject()
+
+    def hideEvent(self,e):
+        if self.rename_overlay.isVisible():
+            self.rename_overlay.hide()
+        super().hideEvent(e)
 
     def changeEvent(self,e):
         from PySide6.QtCore import QEvent

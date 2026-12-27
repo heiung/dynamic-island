@@ -5,6 +5,11 @@ from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import (QBrush,QColor,QPainter,QPainterPath,QPen,QLinearGradient,
                            QRadialGradient,QPolygonF,QPixmap,QFont,QFontMetricsF)
 R,P = QRectF,QPointF
+APP_NAME = "Kenamic"
+
+def clean_name(value):
+    text = " ".join(str(value or "").split()).strip()
+    return text[:24] if text else APP_NAME
 def color(value, alpha=1):
     c=QColor(value)
     c.setAlphaF(max(0,min(1,alpha)))
@@ -43,6 +48,7 @@ THEMES = [
     ("Thu · Cột Cờ", "#ff9957","#ffe4a1","#b56432","#3e2234","#ffb921","#79342c"),
     ("Đông · Long Biên", "#7396bf","#ffdcc3","#547598","#152238","#dbeeff","#284760")
 ]
+ACCENTS = ("#ffc4d9","#81e5dd","#ffcc92","#a7ccff")
 
 def ink(p,c):
     p.setPen(Qt.NoPen)
@@ -265,29 +271,134 @@ def landscape(p,w,h,theme,panel=False):
     p.fillRect(R(0,0,w,h),gradient(0,0,w,0,color(base,0),color(base,.48),color(base,0)))
     p.fillRect(R(0,0,w,h),gradient(w*.27,0,w,0,color(sky,0),color(sky,.10),color(sky,.25)))
 
-def live(p,w,h,theme,t,power,panel=False):
+def soft_blur(pix, factor=0.52, passes=2):
+    """Pure-Qt frosted glass blur preserving DPR and physical dimensions."""
+    dpr=pix.devicePixelRatio()
+    pw,ph=pix.width(),pix.height()
+    img=pix.toImage()
+    for _ in range(passes):
+        dw=max(2,round(pw*factor))
+        dh=max(2,round(ph*factor))
+        img=img.scaled(dw,dh,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
+        img=img.scaled(pw,ph,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
+    out=QPixmap.fromImage(img)
+    out.setDevicePixelRatio(dpr)
+    return out
+
+def _make_layer(w,h,dpr):
+    pix=QPixmap(round(w*dpr),round(h*dpr))
+    pix.setDevicePixelRatio(dpr)
+    pix.fill(Qt.transparent)
+    return pix
+
+def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
+    """Dissolving frosted-glass Hanoi backdrop for docked taskbar and floating modes."""
+    if docked:
+        veil=_make_layer(w,h,dpr)
+        vq=QPainter(veil)
+        g_veil=QLinearGradient(0,0,0,h)
+        g_veil.setColorAt(0.0,color("white",.055))
+        g_veil.setColorAt(0.55,color("white",.02))
+        g_veil.setColorAt(1.0,color("black",.05))
+        vq.fillRect(R(0,0,w,h),g_veil)
+        vq.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+        vmask=QLinearGradient(0,0,w,0)
+        vmask.setColorAt(0.0,QColor(0,0,0,255))
+        vmask.setColorAt(0.58,QColor(0,0,0,180))
+        vmask.setColorAt(0.92,QColor(0,0,0,20))
+        vmask.setColorAt(1.0,QColor(0,0,0,0))
+        vq.fillRect(R(0,0,w,h),vmask)
+        vq.end()
+        p.drawPixmap(0,0,veil)
+    else:
+        p.save()
+        p.setClipPath(rounded(R(0,0,w,h),h/2))
+        p.fillRect(R(0,0,w,h),color("#101216",.56))
+        p.fillRect(R(0,0,w,h),color("white",.06))
+        spec=QLinearGradient(0,0,0,h*.52)
+        spec.setColorAt(0.0,color("white",.14))
+        spec.setColorAt(0.55,color("white",.04))
+        spec.setColorAt(1.0,color("white",0))
+        p.fillRect(R(0,0,w,h*.52),spec)
+        p.restore()
+
+    sharp=_make_layer(w,h,dpr)
+    q=QPainter(sharp)
+    q.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
+    s=h/128.0
+    q.save()
+    q.scale(s,s)
+    panorama(q,theme,True)
+    q.restore()
+    q.end()
+
+    art=_make_layer(w,h,dpr)
+    q=QPainter(art)
+    q.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
+    q.drawPixmap(0,0,sharp)
+    blur_mix=(.45 if playing else .18) if docked else (.42 if playing else .16)
+    blurred=soft_blur(sharp,factor=.52,passes=2)
+    q.setOpacity(blur_mix)
+    q.drawPixmap(0,0,blurred)
+    q.setOpacity(1.0)
+    dim=(.34 if playing else .22) if docked else (.36 if playing else .26)
+    q.fillRect(R(0,0,w,h),color("#1b1c1f",dim))
+    sheen=QLinearGradient(0,0,0,h)
+    sheen.setColorAt(0.0,color("white",.08))
+    sheen.setColorAt(0.45,color("white",.02))
+    sheen.setColorAt(1.0,color("black",.12))
+    q.fillRect(R(0,0,w,h),sheen)
+
+    end_ratio=(.80 if playing else .85) if docked else .68
+    start_ratio=(.22 if playing else .30) if docked else .22
+    max_x=min(w*end_ratio,418.0*s)
+    start_x=min(max_x*.45,max(w*start_ratio,185.0*s))
+    q.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+    fx=QLinearGradient(0,0,w,0)
+    fx.setColorAt(0.0,QColor(0,0,0,245))
+    for i in range(1,9):
+        t=i/8.0
+        e=1.0-(3*t*t-2*t*t*t)
+        pos=(start_x+(max_x-start_x)*t)/w
+        fx.setColorAt(max(0.001,min(0.999,pos)),QColor(0,0,0,round(245*e)))
+    fx.setColorAt(1.0,QColor(0,0,0,0))
+    q.fillRect(R(0,0,w,h),fx)
+    q.end()
+
+    if not docked:
+        p.save()
+        p.setClipPath(rounded(R(0,0,w,h),h/2))
+        p.drawPixmap(0,0,art)
+        p.restore()
+    else:
+        p.drawPixmap(0,0,art)
+
+def live(p,w,h,theme,t,power,panel=False,docked=False):
     p.save()
     if not panel:
-        p.scale(h/148,h/148)
+        p.scale(h/128.0,h/128.0)
+    span=177 if panel else 145
     for j in range(13):
-        x=(j*43.63+15*sin(t*.5+j)+12)%177
-        y=(j*37+t*(11+j%5))%145
+        x=(j*43.63+15*sin(t*.5+j)+12)%span
+        y=(j*37+t*(11+j%5))%(145 if panel else 128)
+        fade=1.0 if panel else max(0.0,min(1.0,(span-x)/38.0))
         if theme==3:
-            line(p,color("#e3f6ff",.48),.68,(x,y),(x-2,y+6))
+            line(p,color("#e3f6ff",.48*fade),.68,(x,y),(x-2,y+6))
         elif theme==1:
-            spot(p,x,y,4.2,"#fffab1",.4+.36*sin(j+t*2))
-            oval(p,color("#fffed6",.76),x,y,.88,.88)
+            spot(p,x,y,4.2,"#fffab1",(.4+.36*sin(j+t*2))*fade)
+            oval(p,color("#fffed6",.76*fade),x,y,.88,.88)
         else:
             p.save()
             p.translate(x,y)
             p.rotate(t*60+j*11)
-            oval(p,color(THEMES[theme][5] if j%3 else "#fff6cf",.84),0,0,2.5,1.24)
+            oval(p,color(THEMES[theme][5] if j%3 else "#fff6cf",.84*fade),0,0,2.5,1.24)
             p.restore()
     for j in range(6):
         x=90+j*9+6*sin(t+j)
-        rect(p,color("#fff3d7",.34+.24*sin(t*2+j)),x,116+j*3,6+j%4,.74)
+        rect(p,color("#fff3d7",.34+.24*sin(t*2+j)),x,(116 if panel else 102)+j*3,6+j%4,.74)
     p.restore()
-    spot(p,w*.86,h*.15,h*.89,THEMES[theme][1],.06+.11*power)
+    if panel:
+        spot(p,w*.86,h*.15,h*.89,THEMES[theme][1],.06+.11*power)
 
 def palette(art):
     """Cluster the saturated mid-tones of a tiny thumbnail into hue bins."""

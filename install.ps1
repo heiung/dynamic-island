@@ -8,14 +8,14 @@ if(!(Test-Path .deps\PySide6)){
     if($LASTEXITCODE){throw 'Dependencies failed'}
 }
 $program = Join-Path $PSScriptRoot 'island.py'
-$shortcutPath = Join-Path $PSScriptRoot 'HeiuNG.lnk'
+$shortcutPath = Join-Path $PSScriptRoot 'Kenamic.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($shortcutPath)
 $link.TargetPath = $pythonw
 $link.Arguments = '"'+$program+'"'
 $link.WorkingDirectory = $PSScriptRoot
-$link.IconLocation = (Join-Path $PSScriptRoot 'HeiuNG.ico') + ',0'
-$link.Description = 'HeiuNG'
+$link.IconLocation = (Join-Path $PSScriptRoot 'Kenamic.ico') + ',0'
+$link.Description = 'Kenamic'
 $link.Save()
 foreach($folder in @('Startup','Programs')){
     Copy-Item -LiteralPath $shortcutPath -Destination ([Environment]::GetFolderPath($folder))

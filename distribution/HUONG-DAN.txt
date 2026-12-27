@@ -1,28 +1,28 @@
-HEIUNG  •  BỐN MÙA HÀ NỘI
+KENAMIC  •  BỐN MÙA HÀ NỘI
 Dành cho Windows 11, bộ xử lý Intel hoặc AMD 64-bit
 
 CÀI ĐẶT
-1. Giải nén toàn bộ ZIP vào thư mục ngắn, ví dụ C:\HeiuNG-Setup.
+1. Giải nén toàn bộ ZIP vào thư mục ngắn, ví dụ C:\Kenamic-Setup.
 2. Bấm đúp Cai-dat.cmd. Chọn các tùy chỉnh và bấm “Cài đặt và mở”.
    Không cần cài Python hay tải thư viện bên ngoài. Bộ cài dùng tài khoản hiện tại.
-3. HeiuNG xuất hiện ở góc trái thanh tác vụ. Nếu vị trí này đang có thời tiết,
+3. Kenamic xuất hiện ở góc trái thanh tác vụ. Nếu vị trí này đang có thời tiết,
    bấm chuột phải thanh tác vụ → Taskbar settings → tắt Widgets.
    Căn giữa biểu tượng thanh tác vụ hoặc dùng biểu tượng khay hệ thống của
-   HeiuNG → Vị trí → chọn màn hình để chuyển sang chế độ nổi.
+   Kenamic → Vị trí → chọn màn hình để chuyển sang chế độ nổi.
 
 PHỤ ĐỀ TRÊN TRÌNH DUYỆT (TÙY CHỌN)
 • Dùng Chrome hoặc Cốc Cốc, mở chrome://extensions và bật chế độ nhà phát triển.
 • Chọn “Tải tiện ích đã giải nén” (Load unpacked), rồi chọn thư mục đã cài
-  %LOCALAPPDATA%\Programs\HeiuNG\extension
+  %LOCALAPPDATA%\Programs\Kenamic\extension
   Có thể sao chép đường dẫn này vào thanh địa chỉ File Explorer.
 • Tải lại các trang đang mở. Bật CC trên YouTube hoặc mở Lời bài hát trên Spotify.
-  Nếu thiếu dòng đang phát, HeiuNG hiển thị tên bài do Windows cung cấp.
+  Nếu thiếu dòng đang phát, Kenamic hiển thị tên bài do Windows cung cấp.
 • Tệp LRC, SRT và WebVTT cá nhân có thể thả trực tiếp lên Island.
 
 SỬ DỤNG
 • Rê chuột để mở bảng nhạc. Nhấn nút chuột giữa để mở Tiện ích.
 • Chuột phải để chọn mùa, bộ trộn âm thanh, lời, hẹn giờ, vị trí hoặc thoát.
-• Xem hướng dẫn đầy đủ trong HeiuNG\README.md.
+• Xem hướng dẫn đầy đủ trong Kenamic\README.md.
 • Mở thẻ Cập nhật để kiểm tra và cài phiên bản mới từ GitHub.
 • Lịch sử Clipboard là tùy chọn, mặc định tắt khi cài mới.
   Không có nội dung đã sao chép, thông báo,
@@ -30,6 +30,6 @@ SỬ DỤNG
 • Độ sáng, micro, pin tai nghe và trả lời thông báo phụ thuộc thiết bị, ứng dụng
   và tính năng Windows hỗ trợ. Không tự gửi tin nhắn.
 • Sau khi cài, bạn có thể xóa thư mục giải nén. Giữ nguyên thư mục đã cài.
-• Gỡ bản ZIP bằng cách bỏ “Mở cùng Windows”, thoát HeiuNG, gỡ tiện ích ở trình
-  duyệt, xóa các lối tắt HeiuNG trên Desktop và trong shell:Programs, rồi xóa
-  %LOCALAPPDATA%\Programs\HeiuNG sau khi sao lưu các tệp lời cá nhân nếu có.
+• Gỡ bản ZIP bằng cách bỏ “Mở cùng Windows”, thoát Kenamic, gỡ tiện ích ở trình
+  duyệt, xóa các lối tắt Kenamic trên Desktop và trong shell:Programs, rồi xóa
+  %LOCALAPPDATA%\Programs\Kenamic sau khi sao lưu các tệp lời cá nhân nếu có.

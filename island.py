@@ -15,18 +15,18 @@ from math import sin, exp
 from time import monotonic as now
 
 def startup_failure(kind, error, tb):
-    logging.error("HeiuNG startup failed", exc_info=(kind, error, tb))
+    logging.error("Kenamic startup failed", exc_info=(kind, error, tb))
     if "--update-result" not in sys.argv:
         ctypes.windll.user32.MessageBoxW(None,
-            f"HeiuNG chưa mở được.\n\n{kind.__name__}: {str(error)[:360]}\n\n"
-            f"Nhật ký: {ROOT / 'HeiuNG.log'}", "HeiuNG", 0x10)
+            f"Kenamic chưa mở được.\n\n{kind.__name__}: {str(error)[:360]}\n\n"
+            f"Nhật ký: {ROOT / 'Kenamic.log'}", "Kenamic", 0x10)
 
 if __name__=="__main__":
     sys.excepthook=startup_failure
     logging.basicConfig(level=logging.WARNING,handlers=[RotatingFileHandler(
-        ROOT/"HeiuNG.log",maxBytes=128000,backupCount=1,encoding="utf8")])
+        ROOT/"Kenamic.log",maxBytes=128000,backupCount=1,encoding="utf8")])
     logging.getLogger("startup").setLevel(logging.INFO)
-    logging.getLogger("startup").info("Loading HeiuNG")
+    logging.getLogger("startup").info("Loading Kenamic")
 
 from PySide6.QtWidgets import QApplication,QWidget,QMenu,QSystemTrayIcon,QFileDialog,QMessageBox,QInputDialog
 from PySide6.QtCore import Qt,QTimer,QSettings,QUrl,QPoint
@@ -58,22 +58,22 @@ def cover(p,art,r,radius):
     p.drawPixmap(r,art,R((art.width()-s)/2,(art.height()-s)/2,s,s))
     p.restore()
 
-def draw_meter(p,x,y,t,power,play,idle):
+def draw_meter(p,x,y,t,power,play,idle,ink=None):
     p.setPen(Qt.NoPen)
-    p.setBrush(color("white",.98))
-    for i,base in enumerate((4,9,14,8,5)):
-        h=base + 1.6*sin(t*2.5+i*1.6) if idle else 3
+    p.setBrush(ink if ink is not None else color("white",.98))
+    for i,base in enumerate((4,8,12,7,4.5)):
+        h=base + 1.2*sin(t*2.5+i*1.6) if idle else 3
         if play:
-            h=3+(base*.47+power*13)*(.65+.35*sin(t*(9+i)+i*2))
-        p.drawRoundedRect(R(x+i*4,y-h/2,2.55,h),1.25,1.25)
+            h=3+(base*.42+power*11)*(.65+.35*sin(t*(9+i)+i*2))
+        p.drawRoundedRect(R(x+i*3.8,y-h/2,2.2,h),1.1,1.1)
 
-def progress(p,r,ratio,ink):
+def progress(p,r,ratio,ink,track=None):
     p.setPen(Qt.NoPen)
-    p.setBrush(color("white",.24))
-    p.drawRoundedRect(r,2,2)
+    p.setBrush(track if track is not None else color("white",.24))
+    p.drawRoundedRect(r,r.height()/2,r.height()/2)
     if ratio>0:
         p.setBrush(QColor(ink))
-        p.drawRoundedRect(R(r.x(),r.y(),max(r.height(),r.width()*min(1,ratio)),r.height()),2,2)
+        p.drawRoundedRect(R(r.x(),r.y(),max(r.height(),r.width()*min(1,ratio)),r.height()),r.height()/2,r.height()/2)
 
 class Surface(QWidget):
     def __init__(self):
@@ -84,13 +84,17 @@ class Surface(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.cache_id=None
 
-    def backdrop(self,p,index,panel=False):
-        key=(index,self.width(),self.height(),self.devicePixelRatioF())
+    def backdrop(self,p,index,panel=False,docked=False,playing=False):
+        dpr=self.devicePixelRatioF()
+        key=(index,self.width(),self.height(),dpr,panel,docked,playing)
         if self.cache_id!=key:
-            self.background=layer(*key[1:])
+            self.background=layer(self.width(),self.height(),dpr)
             q=QPainter(self.background)
             smooth(q)
-            landscape(q,self.width(),self.height(),index,panel)
+            if panel:
+                landscape(q,self.width(),self.height(),index,True)
+            else:
+                taskbar_backdrop(q,self.width(),self.height(),index,dpr,docked,playing)
             q.end()
             self.cache_id=key
         p.drawPixmap(0,0,self.background)
@@ -106,7 +110,7 @@ class Card(Surface):
         self.target=0
         self.hit={}
         self.hover=""
-        self.setAccessibleName("HeiuNG · Điều khiển nhạc")
+        self.setAccessibleName(f"{bar.brand} · Điều khiển nhạc")
 
     def show_card(self):
         self.target=1
@@ -142,7 +146,7 @@ class Card(Surface):
             vinyl(p,165,65,31,b.angle,b.art,b.accent or THEMES[b.theme][5])
             player(self,p)
         else:
-            label(p,R(210,24,211,34),"HeiuNG",24,700)
+            label(p,R(210,24,211,34),b.brand,24,700)
             label(p,R(211,58,211,22),"Chưa phát nhạc",14,500,color("white",.80))
             for i,name in enumerate(("YouTube","Spotify")):
                 x=209+i*109
@@ -216,8 +220,9 @@ class Card(Surface):
 class Island(Surface):
     def __init__(self):
         super().__init__()
-        self.setAccessibleName("HeiuNG · Nhạc trên thanh tác vụ")
         self.settings=QSettings(str(ROOT/"preferences.ini"),QSettings.IniFormat)
+        self.brand=clean_name(self.settings.value("name",APP_NAME,type=str))
+        self.setAccessibleName(f"{self.brand} · Nhạc trên thanh tác vụ")
         self.favorites=json.loads(self.settings.value("favorites","[]"))
         self.theme=self.settings.value("theme",0,type=int)%4
         self.seasonal=self.settings.value("seasonal",True,type=bool)
@@ -226,6 +231,7 @@ class Island(Surface):
         self.auto_color=self.settings.value("color",True,type=bool)
         self.accent=None
         self.angle=0
+        self.docked=False
         self.floating=self.settings.value("floating",False,type=bool)
         self.press=None
         self.moving=False
@@ -263,8 +269,8 @@ class Island(Surface):
         self.hub=Hub(self)
 
     def start(self):
-        self.tray=QSystemTrayIcon(QIcon(str(ROOT/"HeiuNG.ico")),self)
-        self.tray.setToolTip("HeiuNG · Nhấp để mở Tiện ích")
+        self.tray=QSystemTrayIcon(QIcon(str(ROOT/"Kenamic.ico")),self)
+        self.tray.setToolTip(f"{self.brand} · Nhấp để mở Tiện ích")
         self.tray.activated.connect(lambda reason: self.menu() if reason==QSystemTrayIcon.Context
                                    else self.hub.show() if reason==QSystemTrayIcon.Trigger else None)
         self.tray.show()
@@ -290,8 +296,11 @@ class Island(Surface):
     def apply_width(self):
         if getattr(self,"room",176)<56 or self.moving:
             return
-        wanted=334 if self.track.title or self.hub.event else 176
-        self.resize(min(wanted,getattr(self,"room",176)),self.height())
+        if self.docked:
+            wanted=340 if self.track.title or self.hub.event else 216
+        else:
+            wanted=334 if self.track.title or self.hub.event else 188
+        self.resize(min(wanted,getattr(self,"room",216)),self.height())
         if self.floating and self.press is None:
             restore(self)
 
@@ -299,12 +308,16 @@ class Island(Surface):
         self.dock_rect=(top,height,start)
         self.last_layout=now()
         if self.seasonal:
-            self.theme=((date.today().month-2)%12)//3
+            season=((date.today().month-2)%12)//3
+            if season!=self.theme:
+                self.theme=season
+                self.sync_theme()
         if self.press is not None:
             return
         if self.floating:
+            self.docked=False
             self.room=334
-            self.resize(334 if self.track.title or self.hub.event else 176,38)
+            self.resize(334 if self.track.title or self.hub.event else 188,38)
             screen=restore(self)
             if screen==QApplication.primaryScreen() and fullscreen():
                 self.hide()
@@ -316,21 +329,26 @@ class Island(Surface):
             return
         screen=QApplication.primaryScreen()
         dpr=screen.devicePixelRatio()
-        self.room=int(start/dpr)-22
+        self.room=int(start/dpr)-8
         if fullscreen():
             self.hide()
             self.card.hide()
             return
-        h=min(38,round(height/dpr)-8)
-        if self.room<56 or h<24 or top<=0 or top/dpr>=screen.geometry().height():
+        tb_top=round(top/dpr)
+        tb_h=round(height/dpr)
+        if self.room<56 or tb_h<28 or top<=0 or top/dpr>=screen.geometry().height():
             # Temporary fallback, preserve the user's docking preference.
+            self.docked=False
             self.room=334
-            self.resize(334 if self.track.title or self.hub.event else 176,38)
+            self.resize(334 if self.track.title or self.hub.event else 188,38)
             area=screen.availableGeometry()
             self.move(area.left()+11,area.bottom()-self.height()-10)
         else:
-            self.resize(min(334 if self.track.title or self.hub.event else 176,self.room),h)
-            self.move(11,round((top+height/2)/dpr-h/2))
+            self.docked=True
+            h=max(24,tb_h-1)
+            wanted=340 if self.track.title or self.hub.event else 216
+            self.resize(min(wanted,self.room),h)
+            self.move(0,tb_top+1)
         if not self.isVisible():
             self.show()
         on_top(self)
@@ -343,8 +361,37 @@ class Island(Surface):
         self.theme=i
         self.settings.setValue("theme",i)
         self.settings.sync()
+        self.sync_theme()
+
+    def sync_theme(self):
         self.update()
         self.card.update()
+        if self.hub.panel:
+            self.hub.panel.refresh_theme()
+        if self.mixer:
+            self.mixer.refresh_theme()
+
+    def set_brand(self,value):
+        name=clean_name(value)
+        self.brand=name
+        self.settings.setValue("name",name)
+        self.settings.sync()
+        self.sync_brand()
+
+    def sync_brand(self):
+        app=QApplication.instance()
+        if app:
+            app.setApplicationName(self.brand)
+        self.setAccessibleName(f"{self.brand} · Nhạc trên thanh tác vụ")
+        self.card.setAccessibleName(f"{self.brand} · Điều khiển nhạc")
+        if self.tray:
+            self.tray.setToolTip(f"{self.brand} · Nhấp để mở Tiện ích")
+        if self.hub.panel:
+            self.hub.panel.refresh_brand()
+        if self.mixer:
+            self.mixer.refresh_brand()
+        self.card.update()
+        self.frame()
 
     def entry(self):
         spotify="spotify" in (self.source()+self.track.source).lower()
@@ -411,7 +458,7 @@ class Island(Surface):
             return self.info
         if self.lyrics.path:
             line,self.highlight=self.lyrics.at(self.track.elapsed()-self.delay/1000)
-            return line or self.track.title or "HeiuNG"
+            return line or self.track.title or self.brand
         stamp,title,line,site,artist=self.media.caption
         if matching(title,self.track.title):
             if not self.buffer or stamp>self.buffer[-1][0]:
@@ -422,7 +469,7 @@ class Island(Surface):
                     if caption and target-ts<4:
                         return caption
                     break
-        return self.track.title or "HeiuNG"
+        return self.track.title or self.brand
 
     def frame(self):
         t=now()
@@ -483,36 +530,60 @@ class Island(Surface):
     def draw(self,p):
         w,h=self.width(),self.height()
         tr=self.track
-        edge=rounded(R(.5,.5,w-1,h-1),h/2)
-        p.setClipPath(edge)
-        self.backdrop(p,self.theme)
-        live(p,w,h,self.theme,self.phase,self.power)
-        tint(p,w,h,self.accent)
+        docked=self.docked
+        playing_ui=bool(tr.title)
+        edge=None if docked else rounded(R(.5,.5,w-1,h-1),h/2)
+        if edge is not None:
+            p.setClipPath(edge)
+        self.backdrop(p,self.theme,False,docked,playing_ui)
+        live(p,w,h,self.theme,self.phase,self.power,False,docked)
         if self.hub.event:
             self.hub.draw(p,w,h)
+            if edge is not None:
+                p.setClipping(False)
+                rim=QLinearGradient(0,0,0,h)
+                rim.setColorAt(0.0,color("white",.22))
+                rim.setColorAt(0.48,color("white",.10))
+                rim.setColorAt(1.0,color("white",.05))
+                p.setPen(QPen(rim,1))
+                p.setBrush(Qt.NoBrush)
+                p.drawPath(edge)
             return
         focused=self.hub.focus.active() and w>152
         hovering=self.underMouse()
+        if docked and hovering:
+            p.setPen(QPen(color("white",.095),1))
+            p.setBrush(color("white",.065))
+            p.drawRoundedRect(R(4.5,4.5,w-9,h-9),6,6)
+        accent=self.accent or ACCENTS[self.theme]
         if tr.title:
-            vinyl(p,h/2+2,h/2,h/2-2,self.angle,self.art,self.accent or THEMES[self.theme][5])
+            vx=24 if docked else h/2+2
+            vy=(h/2-1) if docked else h/2
+            vr=min(15,h/2-5) if docked else h/2-2
+            spot(p,vx+2,vy,h*1.05,accent,.18 if self.accent else .12)
+            vinyl(p,vx,vy,vr,self.angle,self.art,accent)
         if focused:
-            label(p,R(w-55,0,50,h),self.hub.focus.text(),13,700,"#91f1d6" if self.hub.focus.end else "#ffd5a2",True)
+            label(p,R(w-57,0,50,h),self.hub.focus.text(),13,700,"#91f1d6" if self.hub.focus.end else "#ffd5a2",True)
         elif hovering and w>103:
             p.setPen(Qt.NoPen)
-            p.setBrush(Qt.white)
+            p.setBrush(color("white",.92))
             for i in range(4):
-                p.drawRoundedRect(R(w-31+8*(i%2),h/2-7+8*(i//2),5.6,5.6),1.6,1.6)
+                p.drawRoundedRect(R(w-31+8*(i%2),h/2-7+8*(i//2),5.4,5.4),1.5,1.5)
         elif w>103:
-            draw_meter(p,w-33,h/2,self.phase,self.power,tr.playing,not tr.title)
-        left=(h+7 if tr.title else (53 if focused else 65)) if w>145 else 39
-        right=w-(57 if focused else 43 if w>103 else 9)
+            draw_meter(p,w-35,h/2-(1 if docked and tr.title else 0),self.phase,self.power,tr.playing,not tr.title,
+                       color("white",.84 if tr.title else .64))
+        if w>145:
+            left=(48 if docked else h+7) if tr.title else ((60 if docked else 53) if focused else (80 if docked else 62))
+        else:
+            left=39
+        right=w-(60 if focused else 46 if w>103 else 10)
         if right-left>25:
             p.save()
             p.setClipRect(R(left,1,right-left,h-2),Qt.IntersectClip)
             elapsed=now()-self.changed
             u=max(0,1-elapsed/.21)**3
             active=bool(tr.title) or now()<self.notice_end
-            p.setFont(font(14 if active else 16,600 if active else 700))
+            p.setFont(font(14 if active else 14.5,600 if active else 650))
             fm=QFontMetricsF(p.font())
             cy=h/2-(2 if tr.duration else 0)
             for text,shift,alpha in ((self.old,u-1,u),(self.line,u,1-u)):
@@ -529,18 +600,25 @@ class Island(Surface):
                 elif diff>0:
                     text=fm.elidedText(text,Qt.ElideRight,right-left)
                 y=cy+(fm.ascent()-fm.descent())*.5+(0 if self.reduce else 12*shift)
-                p.setPen(color("white",alpha*(.45 if karaoke is not None else 1)))
+                p.setPen(color("black",alpha*.38))
+                p.drawText(P(left-scroll,y+0.9),text)
+                p.setPen(color("white",alpha*(.45 if karaoke is not None else .96)))
                 p.drawText(P(left-scroll,y),text)
                 if karaoke is not None:
                     p.setPen(color("#fffad9",alpha))
                     p.drawText(P(left-scroll,y),text[:karaoke])
             if tr.duration:
-                progress(p,R(left,h-7,right-left,2.25),tr.elapsed()/tr.duration,"#fff4ef")
+                progress(p,R(left,h-(5.5 if docked else 6.5),right-left,2.0),tr.elapsed()/tr.duration,accent,color("white",.16))
             p.restore()
-        p.setClipping(False)
-        p.setPen(QPen(color("white",.22),1))
-        p.setBrush(Qt.NoBrush)
-        p.drawPath(edge)
+        if edge is not None:
+            p.setClipping(False)
+            rim=QLinearGradient(0,0,0,h)
+            rim.setColorAt(0.0,color("white",.22))
+            rim.setColorAt(0.48,color("white",.10))
+            rim.setColorAt(1.0,color("white",.05))
+            p.setPen(QPen(rim,1))
+            p.setBrush(Qt.NoBrush)
+            p.drawPath(edge)
 
     def song_setting(self,prop):
         key=json.dumps(self.lyric_key,ensure_ascii=False).encode()
@@ -580,7 +658,7 @@ class Island(Surface):
         try:
             self.lyrics.load(path)
         except (OSError,ValueError) as err:
-            QMessageBox.warning(None,"HeiuNG · Không đọc được tệp",str(err))
+            QMessageBox.warning(None,f"{self.brand} · Không đọc được tệp",str(err))
             return
         if not self.track.title:
             self.queued_file=path
@@ -606,7 +684,7 @@ class Island(Surface):
 
     def custom_delay(self):
         key=self.lyric_key
-        value,ok=QInputDialog.getInt(None,"HeiuNG · Căn lời","Mili giây (âm là sớm, dương là trễ)" if self.lyrics.path
+        value,ok=QInputDialog.getInt(None,f"{self.brand} · Căn lời","Mili giây (âm là sớm, dương là trễ)" if self.lyrics.path
                                      else "Độ trễ dòng trực tiếp (mili giây)",self.delay,-30000 if self.lyrics.path else 0,30000,100)
         if ok and key==self.lyric_key:
             self.set_delay(value)
@@ -632,6 +710,13 @@ class Island(Surface):
         start,offset=self.press
         if not self.moving and (pos-start).manhattanLength()<QApplication.startDragDistance():
             return
+        if self.docked:
+            self.docked=False
+            new_w=334 if self.track.title or self.hub.event else 188
+            new_h=38
+            self.resize(new_w,new_h)
+            offset=QPoint(min(offset.x(),new_w-1),min(offset.y(),new_h-1))
+            self.press=start,offset
         self.moving=True
         self.card.hide()
         self.setCursor(Qt.ClosedHandCursor)
@@ -676,9 +761,11 @@ class Island(Surface):
 
     def show_mixer(self):
         if self.mixer is None:
-            self.mixer=Mixer()
+            self.mixer=Mixer(self)
+        self.mixer._dragged=False
+        self.mixer.refresh_theme()
         self.mixer.populate()
-        self.mixer.move(limit(anchor(self.mixer,self),self.mixer.size(),self.screen()))
+        self.mixer.move(anchor(self.mixer,self))
         self.mixer.show()
         self.mixer.raise_()
         self.mixer.activateWindow()
@@ -693,13 +780,15 @@ class Island(Surface):
         self.card.hide()
         self.card.target=self.card.amount=0
         m=QMenu()
-        m.setStyleSheet("""QMenu{background:#211f31;color:white;padding:6px;border:1px solid #49435c;border-radius:10px;}
-        QMenu::item{padding:7px 21px;border-radius:5px;}QMenu::item:selected{background:#544873;}
-        QMenu::separator{height:1px;background:#443d56;margin:5px;}""")
+        m.setStyleSheet("""QMenu{background:#19202e;color:#f8f9ff;padding:6px;border:1px solid #39455b;border-radius:12px;font:13px 'Segoe UI Variable Display','Segoe UI';}
+        QMenu::item{padding:7px 22px;border-radius:7px;}
+        QMenu::item:selected{background:#2d3c56;}
+        QMenu::separator{height:1px;background:#2b3548;margin:5px 8px;}""")
         m.addAction("Tiện ích · Thiết bị",lambda:self.hub.show(0))
+        m.addAction("Đổi tên hiển thị…",lambda:(self.hub.show(0),self.hub.panel.start_rename()))
         m.addAction("Pomodoro",lambda:self.hub.show(1))
         m.addAction("Lịch sử Clipboard",lambda:self.hub.show(2))
-        m.addAction("Cập nhật HeiuNG",lambda:self.hub.show(3))
+        m.addAction(f"Cập nhật {self.brand}",lambda:self.hub.show(3))
         m.addSeparator()
         backgrounds=m.addMenu("Hà Nội · "+THEMES[self.theme][0])
         for i,name in [(-1,"Tự đổi theo mùa")]+[(i,theme[0]) for i,theme in enumerate(THEMES)]:
@@ -750,7 +839,7 @@ class Island(Surface):
         startup.setCheckable(True)
         startup.setChecked(start_file().exists())
         m.addSeparator()
-        quit_action=m.addAction("Thoát HeiuNG")
+        quit_action=m.addAction(f"Thoát {self.brand}")
         result=m.exec(QCursor.pos())
         if result==quit_action:
             QApplication.quit()
@@ -762,13 +851,13 @@ class Island(Surface):
             autorun(startup.isChecked())
 
 def start_file():
-    return Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs/Startup/HeiuNG.lnk"
+    return Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs/Startup/Kenamic.lnk"
 
 def autorun(enabled):
     file=start_file()
     if enabled:
         import shutil
-        shutil.copyfile(ROOT/"HeiuNG.lnk",file)
+        shutil.copyfile(ROOT/"Kenamic.lnk",file)
     else:
         file.unlink(missing_ok=True)
 
@@ -776,8 +865,8 @@ def main():
     k=ctypes.windll.kernel32
     k.CreateMutexW.restype=ctypes.c_void_p
     k.CreateEventW.restype=ctypes.c_void_p
-    event=ctypes.c_void_p(k.CreateEventW(None,False,False,"Local\\HeiuNGIslandShow_V1"))
-    handle=k.CreateMutexW(None,False,"Local\\HeiuNGIslandPlayer_V1")
+    event=ctypes.c_void_p(k.CreateEventW(None,False,False,"Local\\KenamicIslandShow_V1"))
+    handle=k.CreateMutexW(None,False,"Local\\KenamicIslandPlayer_V1")
     if not handle:
         raise ctypes.WinError()
     if k.GetLastError()==183:
@@ -786,16 +875,16 @@ def main():
         return
     app=QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-    app.setApplicationName("HeiuNG")
-    app.setWindowIcon(QIcon(str(ROOT/"HeiuNG.ico")))
+    app.setWindowIcon(QIcon(str(ROOT/"Kenamic.ico")))
     bar=Island()
+    app.setApplicationName(bar.brand)
     bar.start()
     if event:
         show_timer=QTimer(bar)
         show_timer.timeout.connect(lambda: bar.reveal() if k.WaitForSingleObject(event,0)==0 else None)
         show_timer.start(450)
-    logging.getLogger("startup").info("HeiuNG ready, tray available: %s",QSystemTrayIcon.isSystemTrayAvailable())
-    sys.excepthook=lambda *args: logging.error("HeiuNG exception",exc_info=args)
+    logging.getLogger("startup").info("Kenamic ready, tray available: %s",QSystemTrayIcon.isSystemTrayAvailable())
+    sys.excepthook=lambda *args: logging.error("Kenamic exception",exc_info=args)
     app.exec()
     bar.hub.stop()
     bar.dock.stopping=bar.media.stopping=True

@@ -1,16 +1,16 @@
-# HeiuNG
+# Kenamic
 
-HeiuNG là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
+Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
 
-**[Tải HeiuNG-Setup.exe](https://github.com/heiung/dynamic-island/releases/latest/download/HeiuNG-Setup.exe)** · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
+**[Tải Kenamic-Setup.exe](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Setup.exe)** · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
 Bộ cài cho Windows 11 x64 đã kèm Python và các thư viện. Bản EXE chưa có chữ ký Authenticode và có thể bị Windows chặn. Giữ nguyên các biện pháp bảo vệ của Windows.
 
 ## Nếu chưa thấy Island
 
 - Nếu chưa thấy màn hình **Hoàn tất**, hãy kiểm tra thông báo của trình cài đặt và Windows Security. Nếu Windows chặn EXE, giữ nguyên thiết lập bảo vệ và lưu lại thông báo lỗi.
-- Nếu cài xong, mở **HeiuNG** từ Start. Từ 1.1.1, mở ứng dụng lần thứ hai sẽ đưa bảng điều khiển ra trước. Dùng biểu tượng HeiuNG cạnh đồng hồ → **Vị trí** để chuyển màn hình.
-- Thư mục cài mặc định của tài khoản hiện tại là `%LOCALAPPDATA%\Programs\HeiuNG`. Nếu gặp lỗi khởi động, kiểm tra tệp `HeiuNG.log` tại đây.
+- Nếu cài xong, mở **Kenamic** từ Start. Từ 1.1.1, mở ứng dụng lần thứ hai sẽ đưa bảng điều khiển ra trước. Dùng biểu tượng Kenamic cạnh đồng hồ → **Vị trí** để chuyển màn hình.
+- Thư mục cài mặc định của tài khoản hiện tại là `%LOCALAPPDATA%\Programs\Kenamic`. Nếu gặp lỗi khởi động, kiểm tra tệp `Kenamic.log` tại đây.
 
 ## Chạy từ mã nguồn
 
@@ -21,7 +21,7 @@ python -m pip install --only-binary=:all: -r requirements.txt --target .deps
 python island.py
 ```
 
-Để tạo lối tắt trong Start Menu và tự mở khi đăng nhập, thoát HeiuNG rồi chạy `.\install.ps1`. Các lối tắt này trỏ tới thư mục mã nguồn. Nếu di chuyển thư mục, hãy chạy lại lệnh trên.
+Để tạo lối tắt trong Start Menu và tự mở khi đăng nhập, thoát Kenamic rồi chạy `.\install.ps1`. Các lối tắt này trỏ tới thư mục mã nguồn. Nếu di chuyển thư mục, hãy chạy lại lệnh trên.
 
 ## Đóng gói cho máy khác
 
@@ -32,17 +32,17 @@ python distribution/build.py
 .\distribution\build-exe.ps1
 ```
 
-Hai tệp đầu ra là `dist/HeiuNG-Windows11-x64.zip` và `dist/HeiuNG-Setup.exe`. Bản EXE tự biên dịch chưa được ký số và có thể bị Windows chặn. Xem [hướng dẫn bản EXE](distribution/HUONG-DAN-EXE.txt) hoặc [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
+Hai tệp đầu ra là `dist/Kenamic-Windows11-x64.zip` và `dist/Kenamic-Setup.exe`. Bản EXE tự biên dịch chưa được ký số và có thể bị Windows chặn. Xem [hướng dẫn bản EXE](distribution/HUONG-DAN-EXE.txt) hoặc [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
 
 ![Bốn mùa Hà Nội](hanoi.png)
 
 ## Cập nhật
 
-Bấm chuột giữa trên Island → **Cập nhật** hoặc chọn **Cập nhật HeiuNG** từ menu chuột phải. Từ bản 1.1.0, HeiuNG kiểm tra GitHub Releases khi mở và mỗi 6 giờ nếu bật **Tự kiểm tra phiên bản mới**. Có thể kiểm tra thủ công bất cứ lúc nào. Bản chạy từ mã nguồn mở trang phát hành để tránh ghi đè mã đang sửa.
+Bấm chuột giữa trên Island → **Cập nhật** hoặc chọn **Cập nhật Kenamic** từ menu chuột phải. Từ bản 1.1.0, Kenamic kiểm tra GitHub Releases khi mở và mỗi 6 giờ nếu bật **Tự kiểm tra phiên bản mới**. Có thể kiểm tra thủ công bất cứ lúc nào. Bản chạy từ mã nguồn mở trang phát hành để tránh ghi đè mã đang sửa.
 
-Khi có bản mới, bấm thông báo trên Island, đọc ghi chú rồi chọn **Cập nhật và mở lại**. **Tự cài khi rảnh** mặc định tắt. Nếu bật, HeiuNG tự cài khi kiểm tra nền và phát hiện bản mới, miễn là không phát media, không có hẹn giờ hay lịch sử Clipboard trong ứng dụng. Khởi động lại sẽ kết thúc phiên Pomodoro, hẹn giờ và lịch sử tạm. Cài đặt, mục yêu thích và tệp lời cá nhân được giữ nguyên. Nếu tiện ích trình duyệt có thay đổi, hãy tải lại tiện ích và các tab đang mở.
+Khi có bản mới, bấm thông báo trên Island, đọc ghi chú rồi chọn **Cập nhật và mở lại**. **Tự cài khi rảnh** mặc định tắt. Nếu bật, Kenamic tự cài khi kiểm tra nền và phát hiện bản mới, miễn là không phát media, không có hẹn giờ hay lịch sử Clipboard trong ứng dụng. Khởi động lại sẽ kết thúc phiên Pomodoro, hẹn giờ và lịch sử tạm. Cài đặt, mục yêu thích và tệp lời cá nhân được giữ nguyên. Nếu tiện ích trình duyệt có thay đổi, hãy tải lại tiện ích và các tab đang mở.
 
-HeiuNG kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối chiếu SHA-256 của gói ZIP. Ứng dụng sao lưu tệp sẽ thay và khôi phục nếu bản mới không xác nhận khởi động trong 30 giây. Trình cập nhật chỉ tải từ GitHub, không gửi tên bài, thông báo hay clipboard. Việc kiểm tra và tải bản cập nhật cần kết nối mạng.
+Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối chiếu SHA-256 của gói ZIP. Ứng dụng sao lưu tệp sẽ thay và khôi phục nếu bản mới không xác nhận khởi động trong 30 giây. Trình cập nhật chỉ tải từ GitHub, không gửi tên bài, thông báo hay clipboard. Việc kiểm tra và tải bản cập nhật cần kết nối mạng.
 
 ## Sử dụng
 
@@ -62,14 +62,15 @@ HeiuNG kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối 
 
 ## Tiện ích
 
-Bấm nút chuột giữa trên Island, bấm biểu tượng bốn ô ở đầu phải khi rê chuột hoặc bấm biểu tượng HeiuNG trong khay hệ thống. Bấm Esc để đóng. Menu chuột phải cũng có lối tắt đến từng thẻ.
+Bấm nút chuột giữa trên Island, bấm biểu tượng bốn ô ở đầu phải khi rê chuột hoặc bấm biểu tượng Kenamic trong khay hệ thống. Bấm Esc để đóng. Menu chuột phải cũng có lối tắt đến từng thẻ.
 
 - **Thiết bị** hiển thị pin máy, micro mặc định, danh sách đầu ra và thanh chỉnh sáng màn hình tích hợp qua WMI. Kéo thanh để đổi độ sáng ngay trong khi kéo. Bấm hàng **Micro** để bật hoặc tắt tiếng của micro mặc định trên Windows. Trạng thái này không xác định ứng dụng nào đang ghi âm. Chọn đầu ra để đổi thiết bị phát thông thường và đa phương tiện. Thiết bị riêng của cuộc gọi được giữ nguyên.
 - Khi Windows thêm đầu ra âm thanh, Island hiện thông báo kết nối. Phần trăm pin tai nghe phụ thuộc vào thông tin Bluetooth mà trình điều khiển cung cấp và việc nhận diện tên thiết bị. Cảnh báo ở mức 15% cho tai nghe, 20%, 10% và 5% cho máy khi không cắm sạc.
 - **Thư mục tải** theo dõi tệp mới trong một thư mục. Sau khi tệp hết đuôi tạm, ổn định và mở được độc quyền, Island báo hoàn tất. Bấm vào thông báo để mở thư mục. Tệp được sao chép vào đây cũng có thể được báo. Tệp ghi đè và các thư mục con không được theo dõi.
-- **Zalo** chỉ nhận các thông báo Windows đang hiện có nhãn Zalo và nội dung được giao diện trợ năng cung cấp. Bấm khi có ô trả lời để đặt con trỏ vào ô đó trên thông báo gốc. Bạn tự gõ và gửi. Nếu ô không có hoặc thông báo đã biến mất, HeiuNG mở Zalo. Không đọc cuộc trò chuyện trong cửa sổ chính. Không lưu nội dung vào tệp. Có thể tắt xem trước ở thẻ Thiết bị.
+- **Zalo** chỉ nhận các thông báo Windows đang hiện có nhãn Zalo và nội dung được giao diện trợ năng cung cấp. Bấm khi có ô trả lời để đặt con trỏ vào ô đó trên thông báo gốc. Bạn tự gõ và gửi. Nếu ô không có hoặc thông báo đã biến mất, Kenamic mở Zalo. Không đọc cuộc trò chuyện trong cửa sổ chính. Không lưu nội dung vào tệp. Có thể tắt xem trước ở thẻ Thiết bị.
+- **Tên hiển thị** (hoặc nhấp trực tiếp vào tiêu đề ở đầu bảng điều khiển / menu chuột phải → **Đổi tên hiển thị…**) cho phép đổi tên tối đa 24 ký tự ngay sau khi cài đặt. Tên mới được lưu trong `preferences.ini` và đồng bộ ngay trên viên thuốc Island, thẻ phát nhạc, bảng điều khiển, Bộ trộn, khay hệ thống và thông báo cập nhật. Để trống để khôi phục mặc định `Kenamic`.
 - **Pomodoro** chạy chu kỳ 25 phút tập trung và 5 phút nghỉ, nghỉ 15 phút sau mỗi bốn phiên. Bấm đồng hồ trên Island để tạm dừng, chuyển giai đoạn hoặc đặt lại. Thoát ứng dụng sẽ dừng phiên.
-- **Clipboard** mặc định tắt. Bật để lưu tối đa 20 mục văn bản và ảnh mới trong RAM trong 30 phút. Bấm một mục để sao chép lại. Tránh bật trong lúc sao chép thông tin nhạy cảm vì không thể nhận diện mọi mật khẩu. Tắt lịch sử hoặc đóng HeiuNG sẽ xóa danh sách riêng của HeiuNG. Thao tác này không xóa Clipboard Windows.
+- **Clipboard** mặc định tắt. Bật để lưu tối đa 20 mục văn bản và ảnh mới trong RAM trong 30 phút. Bấm một mục để sao chép lại. Tránh bật trong lúc sao chép thông tin nhạy cảm vì không thể nhận diện mọi mật khẩu. Tắt lịch sử hoặc đóng Kenamic sẽ xóa danh sách riêng của Kenamic. Thao tác này không xóa Clipboard Windows.
 
 ## Tệp lời và karaoke
 
@@ -81,14 +82,14 @@ LRC nâng cao hoặc VTT có mốc thời gian từng từ sẽ tô sáng lần 
 
 1. Mở trang quản lý tiện ích bằng cách nhập `chrome://extensions` vào thanh địa chỉ.
 2. Bật **Chế độ dành cho nhà phát triển** và chọn **Tải tiện ích đã giải nén** (Load unpacked).
-3. Chọn thư mục `extension` trong mã nguồn hoặc `%LOCALAPPDATA%\Programs\HeiuNG\extension` nếu đã dùng bộ cài. Tải lại các tab nhạc đang mở.
+3. Chọn thư mục `extension` trong mã nguồn hoặc `%LOCALAPPDATA%\Programs\Kenamic\extension` nếu đã dùng bộ cài. Tải lại các tab nhạc đang mở.
 4. Bật CC trên YouTube hoặc mở chế độ Lời bài hát trong Spotify Web. Khi trang hiển thị dòng đang phát và tên khớp với phiên Windows, Island sẽ thay tiêu đề bằng dòng đó. Không có hiệu ứng tô từng từ. Nếu trang không đánh dấu dòng hiện tại, tiêu đề sẽ được giữ lại.
 
 Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotify.com. Nó gửi tên, nghệ sĩ, dòng đang hiện, vị trí phát, thời lượng và tốc độ tới 127.0.0.1 trên máy, cổng 49378. Không lưu lịch sử lời. Nếu đã cài phiên bản trước, bấm Tải lại ở trang tiện ích rồi tải lại tab nhạc để nhận cập nhật thời gian từ trình duyệt. Ứng dụng nhận phiên ưu tiên từ Windows nên cũng có thể hiện nguồn phát khác. Các cột sóng dựa trên mức âm thanh chung của loa mặc định. Nền và vị trí được vẽ trên cửa sổ nổi ở Taskbar chính phía dưới, với các biểu tượng căn giữa và Widgets đã ẩn. Nếu Taskbar không đủ chỗ, tự ẩn hoặc chưa sẵn sàng, Island sẽ nổi gần góc dưới bên trái. Khi có ứng dụng toàn màn hình trên màn hình chính, Island tạm ẩn đi.
 
 ## Gỡ cài đặt
 
-Tắt **Mở cùng Windows**, chọn **Thoát HeiuNG**. Xóa shortcut HeiuNG trong Start Menu và gỡ tiện ích HeiuNG ở trang quản lý tiện ích nếu đã nạp. Các thư viện Python dành riêng cho HeiuNG ở trong thư mục .deps tại đây.
+Tắt **Mở cùng Windows**, chọn **Thoát Kenamic**. Xóa shortcut Kenamic trong Start Menu và gỡ tiện ích Kenamic ở trang quản lý tiện ích nếu đã nạp. Các thư viện Python dành riêng cho Kenamic ở trong thư mục .deps tại đây.
 
 ## Kiểm tra
 
@@ -101,4 +102,4 @@ Tắt **Mở cùng Windows**, chọn **Thoát HeiuNG**. Xóa shortcut HeiuNG tro
 - `python tests/seasons.py` dựng ảnh bốn mùa Hà Nội.
 - `node tests/captions.cjs` kiểm tra cách chọn dòng và tiêu đề dự phòng với dữ liệu mô phỏng.
 - `python tests/check.py` dựng ảnh xem thử, biểu tượng, kiểm tra bố cục trên màn hình chính khi Taskbar hiện.
-- `python tests/session.py` tạo phiên Windows thử không âm thanh và kiểm tra cổng phụ đề khi HeiuNG đang chạy. Cần ba gói winrt-Windows.Media.Playback, winrt-Windows.Media.Core và winrt-Windows.Storage trong tests/.lib.
+- `python tests/session.py` tạo phiên Windows thử không âm thanh và kiểm tra cổng phụ đề khi Kenamic đang chạy. Cần ba gói winrt-Windows.Media.Playback, winrt-Windows.Media.Core và winrt-Windows.Storage trong tests/.lib.

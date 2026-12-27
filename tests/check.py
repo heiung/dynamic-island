@@ -12,7 +12,7 @@ QTimer.singleShot(3100,app.quit)
 app.exec()
 print("Actual layout:", b.geometry(), b.isVisible(),b.reduce,flush=True)
 b.dock.stopping=True
-assert b.room>0 and b.geometry().x()==11
+assert b.room>0 and b.geometry().x()==0
 b.hide()
 def preview():
     pic=QPixmap(960,540)
@@ -25,7 +25,7 @@ def preview():
     for i in range(4):
         b.theme=i
         for j in range(2):
-            b.track=Track("Cánh chim ngang trời", "HeiuNG Studio","",True,89,217,1,now(),b"",True,True,True) if j else Track()
+            b.track=Track("Cánh chim ngang trời", "Kenamic Studio","",True,89,217,1,now(),b"",True,True,True) if j else Track()
             b.line=b.text()
             b.changed=now()-1
             b.resize(334 if j else 176,38)
@@ -54,6 +54,6 @@ def preview():
     p.scale(3.2,3.2)
     landscape(p,112,40,0)
     p.end()
-    assert ico.save(str(ROOT/"HeiuNG.ico"))
+    assert ico.save(str(ROOT/"Kenamic.ico"))
 preview()
 print("Meter:",b.sound.level())

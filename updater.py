@@ -46,7 +46,7 @@ class Updates(QObject):
                 def confirm():
                     if args[2] == core.VERSION:
                         (job/"started").touch()
-                        self.notice("Đã cập nhật HeiuNG", "Phiên bản " + core.VERSION)
+                        self.notice("Đã cập nhật " + self.hub.bar.brand, "Phiên bản " + core.VERSION)
                     elif args[2] == "rollback":
                         self.notice("Đã khôi phục bản cũ", "Không thể mở bản cập nhật")
                         self.prefs.setValue("autoInstall", False)
@@ -103,7 +103,7 @@ class Updates(QObject):
         self.phase = "downloading"
         self.percent = 0
         self.changed.emit()
-        self.notice("Đang tải HeiuNG", "0%")
+        self.notice("Đang tải " + self.hub.bar.brand, "0%")
         self.work(lambda: core.prepare(self.raw, self.progress.emit), "restart")
 
     def advance(self, n):
@@ -148,7 +148,7 @@ class Updates(QObject):
                     self.install()
                     return
                 if self.background and new != self.announced:
-                    self.notice("HeiuNG " + new + " đã có", "Bấm để xem bản cập nhật")
+                    self.notice(self.hub.bar.brand + " " + new + " đã có", "Bấm để xem bản cập nhật")
                     self.announced = new
         self.changed.emit()
 
@@ -159,21 +159,21 @@ class UpdatePage(Page):
         self.u = panel.hub.updates
         self.notes = QPlainTextEdit(self)
         self.notes.setReadOnly(True)
-        self.notes.setGeometry(17, 61, 336, 59)
+        self.notes.setGeometry(17, 61, 336, 107)
         self.notes.setStyleSheet("""QPlainTextEdit {background:transparent;color:#c6d1e5;
             border:0;font:13px 'Segoe UI';padding:0;}
             QScrollBar:vertical {background:transparent;width:5px;}
             QScrollBar::handle:vertical {background:#53637a;border-radius:2px;}
             QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}""")
-        self.action = Action(self, (16, 131, 283, 41), "Kiểm tra cập nhật", self.u.click, 0xe72c, "primary")
-        self.link = Action(self, (309, 131, 41, 41), "Xem trên GitHub",
+        self.action = Action(self, (16, 179, 283, 41), "Kiểm tra cập nhật", self.u.click, 0xe72c, "primary")
+        self.link = Action(self, (309, 179, 41, 41), "Xem trên GitHub",
                            lambda: QDesktopServices.openUrl(QUrl(core.RELEASES)), 0xe8a7, "circle")
-        self.auto = Toggle(self, 192, "Tự kiểm tra phiên bản mới",
+        self.auto = Toggle(self, 240, "Tự kiểm tra phiên bản mới",
                            self.u.prefs.value("checkUpdates", True, type=bool), self.check_toggle, 0xe895)
-        self.silent = Toggle(self, 240, "Tự cài khi rảnh",
+        self.silent = Toggle(self, 288, "Tự cài khi rảnh",
                              self.u.prefs.value("autoInstall", False, type=bool), self.install_toggle, 0xe896)
         self.silent.setToolTip("Tải, cài và khởi động lại khi không phát nhạc, chạy hẹn giờ hay có lịch sử sao chép.")
-        self.auto.setToolTip("Kiểm tra sau khi mở HeiuNG và mỗi 6 giờ.")
+        self.auto.setToolTip("Kiểm tra sau khi mở ứng dụng và mỗi 6 giờ.")
         self.u.changed.connect(self.refresh)
         self.refresh()
 
@@ -195,7 +195,7 @@ class UpdatePage(Page):
                      "current":"Bạn đang dùng bản mới nhất", "available":"Có phiên bản mới",
                      "downloading":"Đang tải bản cập nhật", "installing":"Đang khởi động lại",
                      "error":"Chưa thể cập nhật"}[phase]
-        self.sub = "HeiuNG " + core.VERSION + "  ·  Windows 11 x64"
+        self.sub = self.u.hub.bar.brand + " " + core.VERSION + "  ·  Windows 11 x64"
         text = "Kiểm tra bản phát hành chính thức trên GitHub. Bạn có thể xem thay đổi trước khi cài."
         button, icon = "Kiểm tra cập nhật", 0xe72c
         if phase in ("available", "downloading", "installing", "current"):
@@ -225,9 +225,9 @@ class UpdatePage(Page):
     def paintEvent(self, event):
         p = painter(self)
         accent = ACCENTS[self.panel.hub.bar.theme]
-        box(p, R(0,0,366,186), 17, color(WHITE,.065))
-        box(p, R(0,192,366,96), 17, color(WHITE,.06))
-        p.fillRect(R(46,239,305,1), color(WHITE,.09))
+        box(p, R(0,0,366,234), 17, color(WHITE,.065))
+        box(p, R(0,240,366,96), 17, color(WHITE,.06))
+        p.fillRect(R(46,287,305,1), color(WHITE,.09))
         spot(p,35,32,60,accent,.12)
         box(p,R(16,13,38,38),13,color(accent,.14))
         glyph(p, {"error":0xe7ba, "current":0xe73e, "available":0xe896}.get(self.u.phase,0xe895),
@@ -235,6 +235,6 @@ class UpdatePage(Page):
         label(p,R(66,9,295,24),self.head,16,650,WHITE)
         label(p,R(66,32,290,21),self.sub,12,500,SOFT)
         if self.u.phase == "downloading":
-            box(p, R(18,121,330,3),1.5,color(WHITE,.15))
-            box(p, R(18,121,3.3*self.u.percent,3),1.5,accent)
+            box(p, R(18,169,330,3),1.5,color(WHITE,.15))
+            box(p, R(18,169,3.3*self.u.percent,3),1.5,accent)
         p.end()

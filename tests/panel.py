@@ -57,6 +57,25 @@ click(a.zalo)
 assert not h.zalo.enabled
 click(a.zalo)
 assert h.zalo.enabled
+click(a.rename_btn)
+assert a.rename_overlay.isVisible() and a.isVisible()
+QTest.keyClick(a.rename_overlay.input,Qt.Key_Escape)
+QTest.qWait(100)
+assert not a.rename_overlay.isVisible() and a.isVisible()
+click(a.brand_btn)
+assert a.rename_overlay.isVisible()
+a.rename_overlay.input.setText("  My   Island  ")
+click(a.rename_overlay.save_btn)
+assert not a.rename_overlay.isVisible()
+assert b.brand=="My Island"
+assert a.windowTitle()=="My Island · Tiện ích"
+assert a.rename_btn.detail=="My Island"
+assert b.settings.value("name")=="My Island"
+click(a.rename_btn)
+a.rename_overlay.input.clear()
+click(a.rename_overlay.save_btn)
+assert b.brand=="Kenamic" and a.windowTitle()=="Kenamic · Tiện ích" and a.rename_btn.detail=="Kenamic"
+assert b.settings.value("name")=="Kenamic"
 QTest.mousePress(a.light, Qt.LeftButton,pos=QPoint(149,20))
 QTest.mouseMove(a.light,QPoint(286,22))
 QTest.mouseRelease(a.light, Qt.LeftButton,pos=QPoint(286,22))

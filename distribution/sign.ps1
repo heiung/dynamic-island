@@ -1,8 +1,8 @@
 param([Parameter(Mandatory)][string]$Notes)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-$archive = Get-Item -LiteralPath 'dist\HeiuNG-Windows11-x64.zip'
-$exe = Get-Item -LiteralPath 'dist\HeiuNG-Setup.exe'
+$archive = Get-Item -LiteralPath 'dist\Kenamic-Windows11-x64.zip'
+$exe = Get-Item -LiteralPath 'dist\Kenamic-Setup.exe'
 $version = python -c 'from update_core import VERSION; print(VERSION)'
 if (!$version -or $exe.VersionInfo.FileVersion.Trim() -ne "$version.0") { throw 'Check setup file version' }
 $key = [System.Security.Cryptography.CngKey]::Open('HeiuNG.Release.v1')

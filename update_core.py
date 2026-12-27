@@ -1,4 +1,4 @@
-"""Signed HeiuNG updates. The helper uses only the standard library and Windows CNG."""
+"""Signed Kenamic updates. The helper uses only the standard library and Windows CNG."""
 import base64
 import ctypes
 from ctypes import c_void_p, byref
@@ -15,11 +15,11 @@ import time
 import urllib.request
 import zipfile
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 ROOT = Path(__file__).resolve().parent
-TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "HeiuNG"
+TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
 RELEASES = "https://github.com/heiung/dynamic-island/releases"
-ARCHIVE = "HeiuNG-Windows11-x64.zip"
+ARCHIVE = "Kenamic-Windows11-x64.zip"
 PUBLIC = "RUNTMSAAAABEARTlxeoHC3IqysVmcfRDFioO1iK70xlk356pjZRsVd3TJxm+5ZyYnCe7Y7EddTJhxrGFOZi7Ju8vvODElzZH"
 
 
@@ -63,7 +63,7 @@ def manifest(raw):
 
 
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "HeiuNG/"+VERSION, "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Kenamic/"+VERSION, "Cache-Control": "no-cache"})
     return urllib.request.urlopen(req, timeout=18)
 
 
@@ -130,16 +130,16 @@ def unpack(body, dest):
         if sum(f.file_size for f in archive.infolist()) > 512*1024**2:
             raise ValueError("Oversized archive")
         for member in archive.infolist():
-            if not member.filename.startswith("HeiuNG/") or member.is_dir():
+            if not member.filename.startswith("Kenamic/") or member.is_dir():
                 continue
-            name = member.filename[7:]
+            name = member.filename.removeprefix("Kenamic/")
             parts = name.split("/")
             if any(p in ("", ".", "..") or p.endswith((".", " ")) or os.path.isreserved(p) or
                    "\\" in p or ":" in p for p in parts):
                 raise ValueError("Invalid archive path")
             if len(parts) == 1:
                 if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "hanoi.png",
-                                                        "defaults.ini", "HeiuNG.ico"}):
+                                                        "defaults.ini", "Kenamic.ico"}):
                     continue
                 if name in ("installer.py", "verify.py"):
                     continue

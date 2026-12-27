@@ -92,7 +92,7 @@ b.move(0,0)
 restore(b)
 assert b.pos()==pos
 b.reset_position()
-assert b.x()==11 and not b.floating
+assert b.x()==0 and b.docked and not b.floating
 class Screen:
     def geometry(self):
         return QRect(-1600,50,1600,900)

@@ -11,7 +11,7 @@ from comtypes.shelllink import ShellLink,IShellLinkW
 from comtypes.persist import IPersistFile
 from scenes import panorama,rounded,R
 SRC=Path(__file__).resolve().parent
-TARGET=Path(os.environ["LOCALAPPDATA"])/"Programs"/"HeiuNG"
+TARGET=Path(os.environ["LOCALAPPDATA"])/"Programs"/"Kenamic"
 
 def shortcut(path=None):
     link=cc.CreateObject(ShellLink,interface=IShellLinkW)
@@ -24,8 +24,8 @@ def make_shortcut(dest,path):
     lnk.SetPath(str(dest/"runtime/pythonw.exe"))
     lnk.SetArguments(f'-B "{dest / "island.py"}"')
     lnk.SetWorkingDirectory(str(dest))
-    lnk.SetIconLocation(str(dest/"HeiuNG.ico"),0)
-    lnk.SetDescription("HeiuNG")
+    lnk.SetIconLocation(str(dest/"Kenamic.ico"),0)
+    lnk.SetDescription("Kenamic")
     lnk.QueryInterface(IPersistFile).Save(str(path),True)
 
 def install(dest,folders,history,startup,desktop):
@@ -46,11 +46,11 @@ def install(dest,folders,history,startup,desktop):
     settings.sync()
     if settings.status()!=QSettings.NoError:
         raise OSError("Không thể lưu tùy chỉnh.")
-    main=dest/"HeiuNG.lnk"
+    main=dest/"Kenamic.lnk"
     make_shortcut(dest,main)
     for key,enabled in (("Programs",True),("Startup",startup),("Desktop",desktop)):
         folder=folders[key]
-        path=folder/"HeiuNG.lnk"
+        path=folder/"Kenamic.lnk"
         if enabled:
             folder.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(main,path)
@@ -61,7 +61,7 @@ def install(dest,folders,history,startup,desktop):
 def running():
     k=ctypes.windll.kernel32
     k.OpenMutexW.restype=ctypes.c_void_p
-    handle=k.OpenMutexW(0x100000,False,"Local\\HeiuNGIslandPlayer_V1")
+    handle=k.OpenMutexW(0x100000,False,"Local\\KenamicIslandPlayer_V1")
     if handle:
         k.CloseHandle(ctypes.c_void_p(handle))
     return bool(handle)
@@ -69,8 +69,8 @@ def running():
 class Setup(QDialog):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Cài đặt HeiuNG")
-        self.setWindowIcon(QIcon(str(SRC/"HeiuNG.ico")))
+        self.setWindowTitle("Cài đặt Kenamic")
+        self.setWindowIcon(QIcon(str(SRC/"Kenamic.ico")))
         self.setFixedWidth(440)
         self.setStyleSheet("""
             QDialog {background:#131a25;}
@@ -104,7 +104,7 @@ class Setup(QDialog):
         p.end()
         image.setDevicePixelRatio(2)
         art.setPixmap(image)
-        brand=QLabel("HeiuNG",art)
+        brand=QLabel("Kenamic",art)
         brand.setGeometry(200,20,170,36)
         brand.setStyleSheet("font:700 26px 'Segoe UI';color:white;")
         sub=QLabel("Bốn mùa Hà Nội",art)
@@ -116,7 +116,7 @@ class Setup(QDialog):
             box.setChecked(checked)
             layout.addWidget(box)
             return box
-        self.startup=option("Mở HeiuNG cùng Windows",True)
+        self.startup=option("Mở Kenamic cùng Windows",True)
         self.desktop=option("Đặt lối tắt trên màn hình nền",True)
         pref=TARGET/"preferences.ini"
         settings=QSettings(str(pref if pref.exists() else SRC/"defaults.ini"),QSettings.IniFormat)
@@ -139,7 +139,7 @@ class Setup(QDialog):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(TARGET/"extension")))
             return
         if running():
-            QMessageBox.information(self,"HeiuNG","HeiuNG đang chạy. Bấm chuột phải vào Island, chọn Thoát HeiuNG rồi cài lại.")
+            QMessageBox.information(self,"Kenamic","Kenamic đang chạy. Bấm chuột phải vào Island, chọn Thoát Kenamic rồi cài lại.")
             return
         self.go.setEnabled(False)
         self.go.setText("Đang cài…")
@@ -154,7 +154,7 @@ class Setup(QDialog):
             except subprocess.TimeoutExpired:
                 pass
             if launch.poll() is not None:
-                raise RuntimeError("Ứng dụng chưa mở được. Kiểm tra HeiuNG.log trong thư mục cài.")
+                raise RuntimeError("Ứng dụng chưa mở được. Kiểm tra Kenamic.log trong thư mục cài.")
         except Exception as exc:
             QMessageBox.warning(self,"Cài đặt chưa hoàn tất",str(exc))
             self.go.setEnabled(True)
@@ -163,7 +163,7 @@ class Setup(QDialog):
         self.finished_install=True
         for field in (self.startup,self.desktop,self.history):
             field.hide()
-        self.head.setText("Đã cài HeiuNG")
+        self.head.setText("Đã cài Kenamic")
         self.note.setText("Nếu có ô thời tiết, hãy tắt Widgets trong cài đặt thanh tác vụ. Đặt các biểu tượng ở giữa để chừa chỗ bên trái.")
         self.info.setText("Để hiện phụ đề, mở chrome://extensions trong Cốc Cốc hoặc Chrome. Bật chế độ nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục extension bên dưới. Sau đó tải lại các tab nhạc.")
         self.installpath.setText(str(TARGET/"extension"))

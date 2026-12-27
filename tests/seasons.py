@@ -7,7 +7,7 @@ app=QApplication([])
 b=Island()
 b.phase=3.25
 b.card.amount=1
-b.track=Track("Hà Nội bốn mùa","HeiuNG", "", True,72,207,1,now(),b"",True,True,True)
+b.track=Track("Hà Nội bốn mùa","Kenamic", "", True,72,207,1,now(),b"",True,True,True)
 b.angle=24
 out=layer(940,449,1.25)
 out.fill(QColor("#11141f"))

@@ -11,7 +11,7 @@ DEPS=ROOT/".deps"
 assert sys.version_info[:2]==(3,14) and sys.maxsize>2**32
 OUT.mkdir(exist_ok=True)
 stage=Path(tempfile.mkdtemp(dir=OUT,prefix="pack-"))
-app=stage/"HeiuNG"
+app=stage/"Kenamic"
 print(stage,flush=True)
 
 def copy(src,dst):
@@ -61,14 +61,14 @@ for path in DEPS.rglob("*"):
     copy(path,app/".deps"/rel)
 
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
-             "hardware.py","hub.py","panel_ui.py","lyrics.py","HeiuNG.ico","requirements.txt","hanoi.png"):
+             "hardware.py","hub.py","panel_ui.py","lyrics.py","Kenamic.ico","requirements.txt","hanoi.png"):
     copy(ROOT/name,app/name)
 for name in ("manifest.json","bridge.js","read.js"):
     copy(ROOT/"extension"/name,app/"extension"/name)
 copy(HERE/"installer.py",app/"installer.py")
 for name in ("gpl-3.0.txt","lgpl-3.0.txt"):
     copy(HERE/name,app/"licenses"/name)
-text(app/"licenses/NOTICE.txt","""HeiuNG bundles unmodified, dynamically loaded Qt 6 / PySide6 / Shiboken 6.12.1
+text(app/"licenses/NOTICE.txt","""Kenamic bundles unmodified, dynamically loaded Qt 6 / PySide6 / Shiboken 6.12.1
 under LGPL 3.0. Library replacement and relinking are supported by the loose files
 under .deps. See lgpl-3.0.txt and gpl-3.0.txt in this folder.
 Qt source distribution https://download.qt.io/archive/qt/6.12/6.12.1/
@@ -78,9 +78,9 @@ See .deps/*.dist-info for component metadata and licenses. See requirements.txt 
 """)
 text(app/"defaults.ini","[General]\ntheme=1\nhistory=false\n")
 readme=(ROOT/"README.md").read_text(encoding="utf-8")
-intro="HeiuNG chạy ngoại tuyến trên Windows 11 x64, có sẵn môi trường Python 3.14 và thư viện. Xem HUONG-DAN.txt để cài đặt hoặc gỡ ứng dụng.\n\n"
-readme="# HeiuNG\n\n"+intro+readme[readme.index("![Bốn mùa"):readme.index("## Gỡ cài đặt")]
-readme=readme.replace(str(ROOT),r"%LOCALAPPDATA%\Programs\HeiuNG").replace("Clipboard** mặc định tắt.","Clipboard** có thể bật hoặc tắt khi cài đặt.")
+intro="Kenamic chạy ngoại tuyến trên Windows 11 x64, có sẵn môi trường Python 3.14 và thư viện. Xem HUONG-DAN.txt để cài đặt hoặc gỡ ứng dụng.\n\n"
+readme="# Kenamic\n\n"+intro+readme[readme.index("![Bốn mùa"):readme.index("## Gỡ cài đặt")]
+readme=readme.replace(str(ROOT),r"%LOCALAPPDATA%\Programs\Kenamic").replace("Clipboard** mặc định tắt.","Clipboard** có thể bật hoặc tắt khi cài đặt.")
 text(app/"README.md",readme)
 guide=(HERE/"HUONG-DAN.txt").read_text(encoding="utf-8-sig")
 text(stage/"HUONG-DAN.txt",guide,True)
@@ -88,17 +88,17 @@ text(app/"HUONG-DAN.txt",guide,True)
 text(stage/"Cai-dat.cmd",'''@echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-if not exist "HeiuNG\\runtime\\python.exe" (
+if not exist "Kenamic\\runtime\\python.exe" (
     echo Hay giai nen toan bo tep ZIP truoc khi cai dat.
     pause
     exit /b 1
 )
-"HeiuNG\\runtime\\python.exe" -B "HeiuNG\\installer.py"
+"Kenamic\\runtime\\python.exe" -B "Kenamic\\installer.py"
 if errorlevel 1 pause
 popd
 ''')
 
-archive=OUT/"HeiuNG-Windows11-x64.zip"
+archive=OUT/"Kenamic-Windows11-x64.zip"
 with zipfile.ZipFile(archive.with_suffix(".tmp"),"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for file in sorted(stage.rglob("*")):
         if file.is_file():
