@@ -251,26 +251,33 @@ class Hub(QObject):
 
     def draw(self,p,w,h):
         kind,title,detail,_=self.event
-        accent,symbol={"audio":("#8de6fe","\ue7f6"),"file":("#89f0c6","\ue896"),
+        light=bool(getattr(self.bar,"light",False))
+        palette_map=({"audio":("#0b7ea3","\ue7f6"),"file":("#0d8559","\ue896"),
+            "update":("#1e6db8","\ue895"),
+            "air":("#c92a2a","\ue7ba"),
+            "zalo":("#1b68c4","Z"),"focus":("#c2541c","\ue916"),
+            "battery":("#b85d0a","\ue850"),"mic":("#a6338f","\ue720")} if light else
+            {"audio":("#8de6fe","\ue7f6"),"file":("#89f0c6","\ue896"),
             "update":("#9bdcff","\ue895"),
             "air":("#ff7675","\ue7ba"),
             "zalo":("#8dc6ff","Z"),"focus":("#ffac92","\ue916"),
-            "battery":("#ffba79","\ue850"),"mic":("#f9bbec","\ue720")}[kind]
+            "battery":("#ffba79","\ue850"),"mic":("#f9bbec","\ue720")})
+        accent,symbol=palette_map[kind]
         elapsed=monotonic()-self.start_time
         scale=1 if self.bar.reduce else 1-.32*math.exp(-9*elapsed)*math.cos(16*elapsed)
         docked=getattr(self.bar,"docked",False)
         if docked:
             dpr=self.bar.devicePixelRatioF()
-            vkey=(w,h,dpr,accent)
+            vkey=(w,h,dpr,accent,light)
             if getattr(self,"_veil_key",None)!=vkey:
                 veil=QPixmap(round(w*dpr),round(h*dpr))
                 veil.setDevicePixelRatio(dpr)
                 veil.fill(Qt.transparent)
                 vq=QPainter(veil)
                 vq.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
-                vq.fillRect(R(0,0,w,h),color("#131823",.92))
-                spot(vq,28,h/2,72,accent,.16)
-                vq.fillRect(R(0,0,w,1),color("white",.08))
+                vq.fillRect(R(0,0,w,h),color("#f3f6fb",.94) if light else color("#131823",.92))
+                spot(vq,28,h/2,72,accent,.12 if light else .16)
+                vq.fillRect(R(0,0,w,1),color("white",.55) if light else color("white",.08))
                 vq.setCompositionMode(QPainter.CompositionMode_DestinationIn)
                 mask=QLinearGradient(0,0,w,0)
                 mask.setColorAt(0.0,QColor(0,0,0,255))
@@ -290,13 +297,13 @@ class Hub(QObject):
             tw=max(40,w-96)
         else:
             p.setPen(Qt.NoPen)
-            p.setBrush(color("#0b0d1d",.74))
+            p.setBrush(color("#f5f7fb",.94) if light else color("#0b0d1d",.74))
             p.drawRoundedRect(R(0,0,w,h),h/2,h/2)
             cx=21
             tx=43
             tw=w-54
         p.setPen(Qt.NoPen)
-        p.setBrush(color(accent,.20 if docked else .21))
+        p.setBrush(color(accent,.15 if light else (.20 if docked else .21)))
         p.drawEllipse(P(cx,h/2),14*scale,14*scale)
         fsize=round((14.5 if docked else 15)*scale)
         p.setFont(font(fsize) if kind=="zalo" else icon_font(fsize))
@@ -309,14 +316,15 @@ class Hub(QObject):
             p.setBrush(Qt.NoBrush)
             p.setPen(QPen(QColor(accent),2,Qt.SolidLine,Qt.RoundCap))
             p.drawArc(R(cx-14,h/2-14,28,28),90*16,-round(57.6*n))
+        detail_ink=color("#141923",.88) if light else color("white",.92)
         if w>92:
             if docked:
                 y0=max(4,(h-33)/2)
                 label(p,R(tx,y0,tw,16),title,12.5,700,accent)
-                label(p,R(tx,y0+17,tw,16),detail,11.8,500,color("white",.92))
+                label(p,R(tx,y0+17,tw,16),detail,11.8,500,detail_ink)
             else:
                 label(p,R(tx,1,tw,17),title,12,700,accent)
-                label(p,R(tx,1+15,tw,h-17),detail,12,500)
+                label(p,R(tx,1+15,tw,h-17),detail,12,500,detail_ink)
         if kind=="audio" and not self.bar.reduce:
             for i in range(2):
                 t=(elapsed*.83+i*.5)%1
@@ -385,8 +393,34 @@ class Panel(QDialog):
         self.update_page=UpdatePage(self)
         self.consent_overlay=LocationConsentOverlay(self)
         self.rename_overlay=RenameOverlay(self)
+        self.apply_styles()
         self.refresh_brand()
         self.tab(0)
+
+    def apply_styles(self):
+        light=bool(getattr(self.hub.bar,"light",False))
+        self.strip.refresh_theme()
+        self.out.refresh_theme()
+        self.update_page.refresh_theme()
+        self.rename_overlay.refresh_theme()
+        if light:
+            self.list.setStyleSheet("""QListWidget{background:rgba(255,255,255,0.72);color:#141923;border:1px solid rgba(15,23,42,0.08);border-radius:11px;
+                font:13px 'Segoe UI';outline:0;padding:4px;}
+                QListWidget::item {padding:8px;border-radius:8px;}
+                QListWidget::item:hover,QListWidget::item:selected{background:rgba(15,23,42,0.08);}
+                QScrollBar:vertical {background:transparent;width:6px;}
+                QScrollBar::handle:vertical {background:#a8b2c2;border-radius:3px;}""")
+            self.clear_btn.setStyleSheet("""QPushButton{background:rgba(220,38,38,0.10);color:#b91c1c;border-radius:9px;font:600 12px 'Segoe UI';}
+                 QPushButton:hover{background:rgba(220,38,38,0.18);}""")
+        else:
+            self.list.setStyleSheet("""QListWidget{background:rgba(255,255,255,0.055);color:white;border:1px solid rgba(255,255,255,0.06);border-radius:11px;
+                font:13px 'Segoe UI';outline:0;padding:4px;}
+                QListWidget::item {padding:8px;border-radius:8px;}
+                QListWidget::item:hover,QListWidget::item:selected{background:rgba(255,255,255,0.10);}
+                QScrollBar:vertical {background:transparent;width:6px;}
+                QScrollBar::handle:vertical {background:#576071;border-radius:3px;}""")
+            self.clear_btn.setStyleSheet("""QPushButton{background:#2e242d;color:#ffb3b6;border-radius:9px;font:600 12px 'Segoe UI';}
+                 QPushButton:hover{background:#523039;}""")
 
     def tab(self,i):
         if self.rename_overlay.isVisible():
@@ -419,14 +453,17 @@ class Panel(QDialog):
     def refresh_theme(self):
         self.backdrop.season=None
         self.backdrop.update()
+        self.apply_styles()
         self.brand_btn.update()
         self.play.update()
         self.update_page.action.update()
-        self.rename_overlay.refresh_theme()
         self.air_page.update()
         self.air_page.action_btn.update()
         self.consent_overlay.update()
         self.consent_overlay.allow_btn.update()
+        self.consent_overlay.deny_btn.update()
+        for w in (self.mic,self.mix,self.path,self.zalo,self.light,self.enabled,self.play,self.skip,self.restart,self.close_btn):
+            w.update()
         for i in range(self.pages.count()):
             self.pages.widget(i).update()
         self.update()

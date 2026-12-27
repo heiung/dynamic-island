@@ -53,6 +53,37 @@ def animations():
     flag=W.BOOL()
     return bool(user.SystemParametersInfoW(0x1042,0,C.byref(flag),0) and flag.value)
 
+def taskbar_light():
+    """Return True when the Windows 11 taskbar uses a light surface."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            try:
+                sys_light, _ = winreg.QueryValueEx(k, "SystemUsesLightTheme")
+            except OSError:
+                try:
+                    sys_light, _ = winreg.QueryValueEx(k, "AppsUseLightTheme")
+                except OSError:
+                    sys_light = 0
+            try:
+                color_prev, _ = winreg.QueryValueEx(k, "ColorPrevalence")
+            except OSError:
+                color_prev = 0
+        if int(color_prev) == 1:
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\DWM") as dk:
+                    col, _ = winreg.QueryValueEx(dk, "ColorizationColor")
+                col = int(col) & 0xFFFFFFFF
+                r = (col >> 16) & 0xFF
+                g = (col >> 8) & 0xFF
+                b = col & 0xFF
+                return (0.299 * r + 0.587 * g + 0.114 * b) > 165
+            except (OSError, ValueError):
+                return False
+        return int(sys_light) == 1
+    except (OSError, ValueError):
+        return False
+
 class Dock(QObject):
     layout=Signal(int,int,int)
     def start(self):

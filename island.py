@@ -32,7 +32,7 @@ from PySide6.QtGui import QIcon,QCursor,QImageReader,QImage,QPixmapCache
 from scenes import *
 from controls import player
 from media import Media, Track, Sound, matching
-from desktop import Dock,fullscreen,on_top,above_tray,animations
+from desktop import Dock,fullscreen,on_top,above_tray,animations,taskbar_light
 from extras import Mixer,SleepTimer,ContextMenu,anchor,pin,restore,limit
 from hub import Hub
 from air import draw_weather_icon, aqi_meta
@@ -49,6 +49,7 @@ def layer(w,h,dpr):
 
 _SMOOTH=QPainter.Antialiasing|QPainter.TextAntialiasing|QPainter.SmoothPixmapTransform
 _IDLE_INK=color("white",.64)
+_IDLE_INK_LIGHT=color("#141923",.56)
 _NO_PEN=Qt.NoPen
 
 def smooth(p):
@@ -87,19 +88,24 @@ class Surface(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.cache_id=None
 
-    def backdrop(self,p,index,panel=False,docked=False,playing=False):
+    def backdrop(self,p,index,panel=False,docked=False,playing=False,light=False):
         dpr=self.devicePixelRatioF()
-        key=(index,self.width(),self.height(),dpr,panel,docked,playing)
+        key=(index,self.width(),self.height(),dpr,panel,docked,playing,light)
         if self.cache_id!=key:
             self.background=layer(self.width(),self.height(),dpr)
             q=QPainter(self.background)
             smooth(q)
             if panel:
-                q.fillRect(R(0,0,self.width(),self.height()),color("#1c1e22",.93))
-                dissolved_panorama(q,self.width(),self.height(),index,dpr,base_alpha=0.90)
-                q.fillRect(R(0,0,self.width(),self.height()),gradient(0,0,0,self.height(),color("white",.04),color("white",0),color("black",.14)))
+                if light:
+                    q.fillRect(R(0,0,self.width(),self.height()),color("#f4f6fa",.96))
+                    dissolved_panorama(q,self.width(),self.height(),index,dpr,base_alpha=0.82,light=True)
+                    q.fillRect(R(0,0,self.width(),self.height()),gradient(0,0,0,self.height(),color("white",.45),color("white",0),color("#0f172a",.04)))
+                else:
+                    q.fillRect(R(0,0,self.width(),self.height()),color("#1c1e22",.93))
+                    dissolved_panorama(q,self.width(),self.height(),index,dpr,base_alpha=0.90)
+                    q.fillRect(R(0,0,self.width(),self.height()),gradient(0,0,0,self.height(),color("white",.04),color("white",0),color("black",.14)))
             else:
-                taskbar_backdrop(q,self.width(),self.height(),index,dpr,docked,playing)
+                taskbar_backdrop(q,self.width(),self.height(),index,dpr,docked,playing,light=light)
             q.end()
             self.cache_id=key
         p.drawPixmap(0,0,self.background)
@@ -142,6 +148,7 @@ class Card(Surface):
 
     def draw(self,p):
         b=self.bar
+        light=bool(getattr(b,"light",False))
         tr=b.track
         self.hit={}
         w,h=self.width(),self.height()
@@ -151,9 +158,9 @@ class Card(Surface):
             p.translate(0,-h)
         edge=rounded(R(.5,.5,w-1,h-1),12)
         p.setClipPath(edge)
-        self.backdrop(p,b.theme,True)
-        live(p,w,h,b.theme,b.phase,b.power,True)
-        tint(p,w,h,b.accent)
+        self.backdrop(p,b.theme,True,light=light)
+        live(p,w,h,b.theme,b.phase,b.power,True,light=light)
+        tint(p,w,h,b.accent,light=light)
         if tr.title:
             vinyl(p,165,65,31,b.angle,b.art,b.accent or THEMES[b.theme][5])
             player(self,p)
@@ -162,20 +169,23 @@ class Card(Surface):
             today=date.today()
             weekday=("Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật")[today.weekday()]
             top=14 if reading else 27
-            ink=QColor(THEMES[b.theme][1]).lighter(135)
+            ink=QColor(LIGHT_ACCENTS[b.theme]) if light else QColor(THEMES[b.theme][1]).lighter(135)
+            main_ink="#141923" if light else "#ffffff"
+            body_ink=color("#141923",.82) if light else color("white",.90)
+            sub_ink=color("#141923",.68) if light else color("white",.76)
             label(p,R(211,top,210,22),f"{weekday}, {today.day} tháng {today.month}",13,600,ink)
-            label(p,R(210,top+22,212,39),b.brand,27,700)
+            label(p,R(210,top+22,212,39),b.brand,27,700,main_ink)
             if reading is not None:
-                draw_weather_icon(p,220,92,reading.icon,18)
-                label(p,R(237,80,185,24),f"{reading.temp}°C  ·  Độ ẩm {reading.humidity}%",14,500,color("white",.90))
+                draw_weather_icon(p,220,92,reading.icon,18,light=light)
+                label(p,R(237,80,185,24),f"{reading.temp}°C  ·  Độ ẩm {reading.humidity}%",14,500,body_ink)
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(aqi_meta(reading.aqius)[0]))
+                p.setBrush(QColor(aqi_meta(reading.aqius,light)[0]))
                 p.drawEllipse(P(220,117),4,4)
-                label(p,R(237,105,185,24),f"AQI {reading.aqius}  ·  {reading.city}",14,500,color("white",.90))
+                label(p,R(237,105,185,24),f"AQI {reading.aqius}  ·  {reading.city}",14,500,body_ink)
                 self.hit["air"]=R(206,79,216,52)
             else:
-                label(p,R(211,top+63,211,24),"Chưa phát nhạc",15,500,color("white",.76))
-            label(p,R(18,148,167,30),THEMES[b.theme][0],13,500,color("white",.86))
+                label(p,R(211,top+63,211,24),"Chưa phát nhạc",15,500,sub_ink)
+            label(p,R(18,148,167,30),THEMES[b.theme][0],13,500,color("#141923",.78) if light else color("white",.86))
             for i,theme in enumerate(THEMES):
                 x=292+39*i
                 self.hit[str(i)]=R(x-16,146,32,32)
@@ -186,11 +196,12 @@ class Card(Surface):
                 p.setBrush(g)
                 p.drawEllipse(P(x,162),9,9)
                 if i==b.theme or self.hover==str(i):
-                    p.setPen(QPen(color("white",1 if i==b.theme else .55),1.25))
+                    ring_c=color("#141923",.85 if i==b.theme else .45) if light else color("white",1 if i==b.theme else .55)
+                    p.setPen(QPen(ring_c,1.25))
                     p.setBrush(Qt.NoBrush)
                     p.drawEllipse(P(x,162),12,12)
         p.setClipping(False)
-        p.setPen(QPen(color("white",.13),1))
+        p.setPen(QPen(color("#0f172a",.13) if light else color("white",.13),1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(edge)
 
@@ -239,6 +250,7 @@ class Island(Surface):
         self.brand=clean_name(self.settings.value("name",APP_NAME,type=str))
         self.setAccessibleName(f"{self.brand} · Nhạc trên thanh tác vụ")
         self.theme=self.settings.value("theme",0,type=int)%4
+        self.light=taskbar_light()
         self.seasonal=self.settings.value("seasonal",True,type=bool)
         if self.seasonal:
             self.theme=((date.today().month-2)%12)//3
@@ -293,9 +305,37 @@ class Island(Surface):
         self.dock.start()
         self.layout_watch.start()
         self.timer.start(125)
+        try:
+            QApplication.styleHints().colorSchemeChanged.connect(lambda *_: self.sync_appearance())
+        except Exception:
+            pass
         QTimer.singleShot(3500,wincom.trim_memory)
 
+    def sync_appearance(self,force=False):
+        light=taskbar_light()
+        if not force and light==self.light:
+            return
+        self.light=light
+        self.cache_id=None
+        self._idle_key=None
+        self._hover_key=None
+        self.card.cache_id=None
+        self.hub._veil_key=None
+        self.sync_theme()
+
+    def nativeEvent(self,eventType,message):
+        if eventType==b"windows_generic_MSG" and message:
+            try:
+                from ctypes import wintypes as W
+                msg=W.MSG.from_address(int(message))
+                if msg.message in (0x001A,0x031A,0x0320):
+                    QTimer.singleShot(80,self.sync_appearance)
+            except Exception:
+                pass
+        return super().nativeEvent(eventType,message)
+
     def check_layout(self):
+        self.sync_appearance()
         # Explorer can be late, unavailable or blocked in UI Automation.
         if self.last_layout is None or now()-self.last_layout>6:
             self.place(0,0,0)
@@ -588,7 +628,7 @@ class Island(Surface):
             return False
         reading=self.hub.air.reading
         dpr=self.devicePixelRatioF()
-        key=(self.theme,w,h,dpr,self.brand,reading)
+        key=(self.theme,w,h,dpr,self.brand,reading,self.light)
         if key!=self._idle_key:
             # A long name can scroll, so keep the normal paint path for it.
             if metrics(16,700).horizontalAdvance(self.brand)>w-126:
@@ -603,50 +643,62 @@ class Island(Surface):
             self._idle_pix=pix
             self._idle_key=key
         p.drawPixmap(0,0,self._idle_pix)
-        live(p,w,h,self.theme,self.phase,self.power,False,True)
-        draw_meter(p,w-35,h/2,self.phase,self.power,False,True,_IDLE_INK)
+        live(p,w,h,self.theme,self.phase,self.power,False,True,light=self.light)
+        draw_meter(p,w-35,h/2,self.phase,self.power,False,True,_IDLE_INK_LIGHT if self.light else _IDLE_INK)
         return True
 
     def draw(self,p,static_idle=False):
         w,h=self.width(),self.height()
         tr=self.track
         docked=self.docked
+        light=self.light
         playing_ui=bool(tr.title)
         edge=None if docked else rounded(R(.5,.5,w-1,h-1),h/2)
         if edge is not None:
             p.setClipPath(edge)
         if self.hub.event:
             if not docked:
-                self.backdrop(p,self.theme,False,False,playing_ui)
-                live(p,w,h,self.theme,self.phase,self.power,False,False)
+                self.backdrop(p,self.theme,False,False,playing_ui,light=light)
+                live(p,w,h,self.theme,self.phase,self.power,False,False,light=light)
             self.hub.draw(p,w,h)
             if edge is not None:
                 p.setClipping(False)
                 rim=QLinearGradient(0,0,0,h)
-                rim.setColorAt(0.0,color("white",.22))
-                rim.setColorAt(0.48,color("white",.10))
-                rim.setColorAt(1.0,color("white",.05))
+                if light:
+                    rim.setColorAt(0.0,color("#0f172a",.14))
+                    rim.setColorAt(1.0,color("#0f172a",.10))
+                else:
+                    rim.setColorAt(0.0,color("white",.22))
+                    rim.setColorAt(0.48,color("white",.10))
+                    rim.setColorAt(1.0,color("white",.05))
                 p.setPen(QPen(rim,1))
                 p.setBrush(Qt.NoBrush)
                 p.drawPath(edge)
             return
-        self.backdrop(p,self.theme,False,docked,playing_ui)
+        self.backdrop(p,self.theme,False,docked,playing_ui,light=light)
         if not static_idle:
-            live(p,w,h,self.theme,self.phase,self.power,False,docked)
+            live(p,w,h,self.theme,self.phase,self.power,False,docked,light=light)
         focused=self.hub.focus.active() and w>152
         hovering=self.underMouse()
         if docked and hovering:
             dpr=self.devicePixelRatioF()
-            hkey=(w,h,dpr)
+            hkey=(w,h,dpr,light)
             if getattr(self,"_hover_key",None)!=hkey:
                 glow=layer(w,h,dpr)
                 gq=QPainter(glow)
                 g=QLinearGradient(0,0,w,0)
-                g.setColorAt(0.0,color("white",.09))
-                g.setColorAt(0.58,color("white",.065))
-                g.setColorAt(1.0,color("white",0))
-                gq.fillRect(R(0,0,w,h),g)
-                gq.fillRect(R(0,0,w,1),color("white",.08))
+                if light:
+                    g.setColorAt(0.0,color("#0f172a",.065))
+                    g.setColorAt(0.58,color("#0f172a",.04))
+                    g.setColorAt(1.0,color("#0f172a",0))
+                    gq.fillRect(R(0,0,w,h),g)
+                    gq.fillRect(R(0,0,w,1),color("white",.45))
+                else:
+                    g.setColorAt(0.0,color("white",.09))
+                    g.setColorAt(0.58,color("white",.065))
+                    g.setColorAt(1.0,color("white",0))
+                    gq.fillRect(R(0,0,w,h),g)
+                    gq.fillRect(R(0,0,w,1),color("white",.08))
                 gq.setCompositionMode(QPainter.CompositionMode_DestinationIn)
                 mk=QLinearGradient(0,0,w,0)
                 mk.setColorAt(0.0,QColor(0,0,0,255))
@@ -658,22 +710,24 @@ class Island(Surface):
                 self._hover_key=hkey
             p.drawPixmap(0,0,self._hover_pix)
         accent=self.accent or ACCENTS[self.theme]
+        bar_accent=(QColor(self.accent).darker(140).name() if self.accent else LIGHT_ACCENTS[self.theme]) if light else accent
         if tr.title:
             vx=24 if docked else h/2+2
             vy=(h/2-1) if docked else h/2
             vr=min(15,h/2-5) if docked else h/2-2
-            spot(p,vx+2,vy,h*1.05,accent,.18 if self.accent else .12)
+            spot(p,vx+2,vy,h*1.05,accent,(.12 if self.accent else .08) if light else (.18 if self.accent else .12))
             vinyl(p,vx,vy,vr,self.angle,self.art,accent)
         if focused:
-            label(p,R(w-57,0,50,h),self.hub.focus.text(),13,700,"#91f1d6" if self.hub.focus.end else "#ffd5a2",True)
+            f_col=("#0d8258" if self.hub.focus.end else "#b85d0a") if light else ("#91f1d6" if self.hub.focus.end else "#ffd5a2")
+            label(p,R(w-57,0,50,h),self.hub.focus.text(),13,700,f_col,True)
         elif hovering and w>103:
             p.setPen(Qt.NoPen)
-            p.setBrush(color("white",.92))
+            p.setBrush(color("#141923",.84) if light else color("white",.92))
             for i in range(4):
                 p.drawRoundedRect(R(w-31+8*(i%2),h/2-7+8*(i//2),5.4,5.4),1.5,1.5)
         elif w>103 and not static_idle:
-            draw_meter(p,w-35,h/2-(1 if docked and tr.title else 0),self.phase,self.power,tr.playing,not tr.title,
-                       color("white",.84 if tr.title else .64))
+            m_ink=color("#141923",.78 if tr.title else .56) if light else color("white",.84 if tr.title else .64)
+            draw_meter(p,w-35,h/2-(1 if docked and tr.title else 0),self.phase,self.power,tr.playing,not tr.title,m_ink)
         reading=self.hub.air.reading
         show_air=not tr.title and not focused and now()>=self.notice_end and reading is not None
         if w>145:
@@ -705,44 +759,50 @@ class Island(Surface):
                     w_br=fm_b.horizontalAdvance(brand_txt)
                     cy=h/2.0
                     by=cy+(fm_b.ascent()-fm_b.descent())*.5
+                    halo=color("white",.55) if light else color("black",.38)
+                    ink_main=color("#141923",1.0 if hovering else .94) if light else color("white",1.0 if hovering else .96)
                     p.setFont(f_brand)
-                    p.setPen(color("black",.38))
-                    p.drawText(P(left,by+.9),brand_txt)
-                    p.setPen(color("white",1.0 if hovering else .96))
+                    p.setPen(halo)
+                    p.drawText(P(left,by+.8),brand_txt)
+                    p.setPen(ink_main)
                     p.drawText(P(left,by),brand_txt)
                     cx=left+w_br+8.0
                     sy=cy+(fm_s.ascent()-fm_s.descent())*.5
                     p.setFont(f_sep)
-                    p.setPen(color("white",.40))
+                    p.setPen(color("#141923",.35) if light else color("white",.40))
                     p.drawText(P(cx,sy),"·")
                     cx+=w_sep+7.0
-                    draw_weather_icon(p,cx+8.0,cy,reading.icon,16)
+                    draw_weather_icon(p,cx+8.0,cy,reading.icon,16,light=light)
                     cx+=20.0
                     ty=cy+(fm_t.ascent()-fm_t.descent())*.5
                     p.setFont(f_t)
-                    p.setPen(color("black",.38))
-                    p.drawText(P(cx,ty+.9),t_str)
-                    p.setPen(color("white",.94))
+                    p.setPen(halo)
+                    p.drawText(P(cx,ty+.8),t_str)
+                    p.setPen(color("#141923",.90) if light else color("white",.94))
                     p.drawText(P(cx,ty),t_str)
                     cx+=w_t+7.0
-                    c_hex,_,_=aqi_meta(reading.aqius)
+                    c_hex,_,_=aqi_meta(reading.aqius,light)
                     p.setPen(Qt.NoPen)
                     p.setBrush(QColor(c_hex))
                     p.drawEllipse(P(cx+3.2,cy),3.2,3.2)
                     cx+=10.4
                     ay=cy+(fm_a.ascent()-fm_a.descent())*.5
                     p.setFont(f_a)
-                    p.setPen(color("black",.38))
-                    p.drawText(P(cx,ay+.9),a_str)
+                    p.setPen(halo)
+                    p.drawText(P(cx,ay+.8),a_str)
                     p.setPen(QColor(c_hex))
                     p.drawText(P(cx,ay),a_str)
                     p.restore()
                     if edge is not None:
                         p.setClipping(False)
                         rim=QLinearGradient(0,0,0,h)
-                        rim.setColorAt(0.0,color("white",.22))
-                        rim.setColorAt(0.48,color("white",.10))
-                        rim.setColorAt(1.0,color("white",.05))
+                        if light:
+                            rim.setColorAt(0.0,color("#0f172a",.14))
+                            rim.setColorAt(1.0,color("#0f172a",.10))
+                        else:
+                            rim.setColorAt(0.0,color("white",.22))
+                            rim.setColorAt(0.48,color("white",.10))
+                            rim.setColorAt(1.0,color("white",.05))
                         p.setPen(QPen(rim,1))
                         p.setBrush(Qt.NoBrush)
                         p.drawPath(edge)
@@ -764,19 +824,24 @@ class Island(Surface):
                 elif diff>0:
                     text=fm.elidedText(text,Qt.ElideRight,right-left)
                 y=cy+(fm.ascent()-fm.descent())*.5+(0 if self.reduce else 12*shift)
-                p.setPen(color("black",alpha*.38))
-                p.drawText(P(left-scroll,y+0.9),text)
-                p.setPen(color("white",alpha*(1.0 if hovering and not active else .96)))
+                p.setPen(color("white",alpha*.55) if light else color("black",alpha*.38))
+                p.drawText(P(left-scroll,y+0.8),text)
+                p.setPen(color("#141923",alpha*(1.0 if hovering and not active else .94)) if light else color("white",alpha*(1.0 if hovering and not active else .96)))
                 p.drawText(P(left-scroll,y),text)
             if tr.duration:
-                progress(p,R(left,h-(5.5 if docked else 6.5),right-left,2.0),tr.elapsed()/tr.duration,accent,color("white",.16))
+                track_c=color("#0f172a",.15) if light else color("white",.16)
+                progress(p,R(left,h-(5.5 if docked else 6.5),right-left,2.0),tr.elapsed()/tr.duration,bar_accent,track_c)
             p.restore()
         if edge is not None:
             p.setClipping(False)
             rim=QLinearGradient(0,0,0,h)
-            rim.setColorAt(0.0,color("white",.22))
-            rim.setColorAt(0.48,color("white",.10))
-            rim.setColorAt(1.0,color("white",.05))
+            if light:
+                rim.setColorAt(0.0,color("#0f172a",.14))
+                rim.setColorAt(1.0,color("#0f172a",.10))
+            else:
+                rim.setColorAt(0.0,color("white",.22))
+                rim.setColorAt(0.48,color("white",.10))
+                rim.setColorAt(1.0,color("white",.05))
             p.setPen(QPen(rim,1))
             p.setBrush(Qt.NoBrush)
             p.drawPath(edge)

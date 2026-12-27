@@ -7,9 +7,9 @@ from PySide6.QtGui import QColor,QPen,QPixmap,QCursor,QLinearGradient
 from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QHBoxLayout,QVBoxLayout,
     QLabel,QPushButton,QSlider,QWidget,QScrollArea)
 import wincom
-from scenes import R,P,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
+from scenes import R,P,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME,LIGHT_ACCENTS
 from desktop import on_top
-from panel_ui import WHITE,SOFT,ACCENTS,painter,box,glyph,hover,init,Action,theme_of
+from panel_ui import WHITE,SOFT,ACCENTS,painter,box,glyph,hover,init,Action,theme_of,is_light,accent_for,pal
 
 def sessions():
     groups={}
@@ -49,24 +49,28 @@ class VolumeSlider(QSlider):
 
     def paintEvent(self,event):
         p=painter(self)
+        light=is_light(self)
+        c_pal=pal(light)
         w,h=self.width(),self.height()
-        box(p,R(0,0,w,h),11,color(WHITE,.11 if hover(self) else .08),color(WHITE,.06))
+        track_fill=color("#0f172a",.10 if hover(self) else .06) if light else color(WHITE,.11 if hover(self) else .08)
+        box(p,R(0,0,w,h),11,track_fill,c_pal["card_border"])
         val=self.value()
         name_rect=R(47,0,max(20,w-108),h)
         pct_rect=R(w-58,0,44,h)
         pct_text=f"{val}%"
         if val>0:
-            accent=ACCENTS[theme_of(self)]
-            start_c=QColor(accent).lighter(110)
+            accent=accent_for(self)
+            start_c=QColor(accent).lighter(115 if light else 110)
+            fill_ink="#ffffff" if light else "#101725"
             end=46+(w-46)*val/100
             p.setClipPath(rounded(R(0,0,w,h),11))
             p.fillRect(R(0,0,end,h),gradient(0,0,w,0,start_c,accent))
             if val<99:
-                box(p,R(end-7,15,3,17),1.5,color("#101725",.26))
+                box(p,R(end-7,15,3,17),1.5,color("#ffffff",.35) if light else color("#101725",.26))
             p.setClipping(False)
             icon_id=0xe993 if val<34 else (0xe994 if val<67 else 0xe767)
-            glyph(p,icon_id,24,23.5,18,"#101725")
-            for rect,ink in [(R(end,0,w-end,h),WHITE),(R(0,0,end,h),"#101725")]:
+            glyph(p,icon_id,24,23.5,18,fill_ink)
+            for rect,ink in [(R(end,0,w-end,h),c_pal["ink"]),(R(0,0,end,h),fill_ink)]:
                 p.save()
                 p.setClipRect(rect)
                 label(p,name_rect,self.app_name,14,600,ink)
@@ -75,14 +79,14 @@ class VolumeSlider(QSlider):
                 p.drawText(pct_rect,Qt.AlignVCenter|Qt.AlignRight,pct_text)
                 p.restore()
         else:
-            glyph(p,0xe74f,24,23.5,18,SOFT)
-            label(p,name_rect,self.app_name,14,600,SOFT)
+            glyph(p,0xe74f,24,23.5,18,c_pal["soft"])
+            label(p,name_rect,self.app_name,14,600,c_pal["soft"])
             p.setFont(font(14,600))
-            p.setPen(QColor(SOFT))
+            p.setPen(QColor(c_pal["soft"]))
             p.drawText(pct_rect,Qt.AlignVCenter|Qt.AlignRight,"0%")
         if self.hasFocus():
             p.setBrush(Qt.NoBrush)
-            p.setPen(QPen(color(WHITE,.45),1.5))
+            p.setPen(QPen(color("#0f172a",.35) if light else color(WHITE,.45),1.5))
             p.drawRoundedRect(R(.75,.75,w-1.5,h-1.5),11,11)
         p.end()
 
@@ -148,15 +152,9 @@ class Mixer(QDialog):
         self.area.setAttribute(Qt.WA_TranslucentBackground)
         self.area.viewport().setAttribute(Qt.WA_TranslucentBackground)
         self.area.viewport().setAutoFillBackground(False)
-        self.area.setStyleSheet("""
-        QScrollArea,QWidget#list {background:transparent;border:0;}
-        QScrollBar:vertical {background:transparent;width:6px;margin:6px 2px 6px 0;}
-        QScrollBar::handle:vertical {background:#576071;border-radius:3px;min-height:24px;}
-        QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
-        QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent;}
-        """)
         self.setFixedSize(398,86+self.card_h+44)
         self.area.setGeometry(16,86,366,self.card_h)
+        self.refresh_theme()
 
     def _brand(self):
         return self.bar.brand if self.bar is not None else APP_NAME
@@ -170,6 +168,15 @@ class Mixer(QDialog):
         return self.bar.theme if self.bar is not None else ((date.today().month-2)%12)//3
 
     def refresh_theme(self):
+        light=is_light(self)
+        handle="#a8b2c2" if light else "#576071"
+        self.area.setStyleSheet(f"""
+        QScrollArea,QWidget#list {{background:transparent;border:0;}}
+        QScrollBar:vertical {{background:transparent;width:6px;margin:6px 2px 6px 0;}}
+        QScrollBar::handle:vertical {{background:{handle};border-radius:3px;min-height:24px;}}
+        QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {{height:0;}}
+        QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {{background:transparent;}}
+        """)
         self.season=None
         self.update()
         for slide in self.findChildren(VolumeSlider):
@@ -245,41 +252,43 @@ class Mixer(QDialog):
         p=painter(self)
         w,h=self.width(),self.height()
         theme=self.theme_index()
+        light=is_light(self)
+        c_pal=pal(light)
+        accent=accent_for(self)
         edge=rounded(R(.5,.5,w-1,h-1),12)
         p.setClipPath(edge)
-        p.fillRect(self.rect(),color("#1c1e22",.93))
-        p.fillRect(self.rect(),gradient(0,0,0,h,color("white",.035),color("white",0),color("black",.14)))
+        p.fillRect(self.rect(),c_pal["surface"])
+        p.fillRect(self.rect(),gradient(0,0,0,h,c_pal["sheen_top"],color("white",0),c_pal["sheen_bot"]))
         ratio=self.devicePixelRatioF()
-        if self.season!=(theme,ratio):
+        if self.season!=(theme,ratio,light):
             self.cached=QPixmap(round(398*ratio),round(128*ratio))
             self.cached.setDevicePixelRatio(ratio)
             self.cached.fill(Qt.transparent)
             q=painter(self.cached)
-            dissolved_panorama(q,398,128,theme,ratio,base_alpha=0.94,scale_h=142,fade_bottom=True)
+            dissolved_panorama(q,398,128,theme,ratio,base_alpha=0.80 if light else 0.94,scale_h=142,fade_bottom=True,light=light)
             q.end()
-            self.season=(theme,ratio)
+            self.season=(theme,ratio,light)
         p.drawPixmap(0,0,self.cached)
         title_w=120 if self.bar is not None else 155
-        label(p,R(144,15,title_w,32),"Bộ trộn",20,700)
-        label(p,R(145,44,title_w,21),"Âm lượng ứng dụng",12,500,SOFT)
-        box(p,R(16,86,366,self.card_h),11,color(WHITE,.055),color(WHITE,.06))
+        label(p,R(144,15,title_w,32),"Bộ trộn",20,700,c_pal["ink"])
+        label(p,R(145,44,title_w,21),"Âm lượng ứng dụng",12,500,c_pal["soft"])
+        box(p,R(16,86,366,self.card_h),11,c_pal["card"],c_pal["card_border"])
         if self.count==0:
-            accent=ACCENTS[theme]
             cx,cy=199,86+self.card_h/2
             spot(p,cx,cy-12,74,accent,.10)
             glyph(p,0xe9e9,cx,cy-26,28,accent)
-            label(p,R(28,cy-2,342,26),"Chưa có ứng dụng phát âm thanh",15,600,WHITE,True)
-            label(p,R(28,cy+25,342,20),"Phát âm thanh rồi bấm Làm mới.",13,450,SOFT,True)
+            label(p,R(28,cy-2,342,26),"Chưa có ứng dụng phát âm thanh",15,600,c_pal["ink"],True)
+            label(p,R(28,cy+25,342,20),"Phát âm thanh rồi bấm Làm mới.",13,450,c_pal["soft"],True)
         foot_rect=R(22,h-38,354,28)
         if self.error_text:
-            label(p,foot_rect,self.error_text,12,500,"#ffac87")
+            label(p,foot_rect,self.error_text,12,500,c_pal["mic_off"])
         elif self.count>0:
-            label(p,foot_rect,f"{self.count} ứng dụng  ·  Bấm loa để tắt tiếng",12,450,SOFT)
+            label(p,foot_rect,f"{self.count} ứng dụng  ·  Bấm loa để tắt tiếng",12,450,c_pal["soft"])
         else:
             caption=THEMES[theme][0].split(" · ")
-            label(p,foot_rect,f"{caption[1]}  ·  {caption[0]}  ·  Đầu ra mặc định",12,450,SOFT)
+            label(p,foot_rect,f"{caption[1]}  ·  {caption[0]}  ·  Đầu ra mặc định",12,450,c_pal["soft"])
         p.setClipping(False)
-        p.setPen(QPen(color(WHITE,.13),1))
+        p.setPen(QPen(c_pal["border"],1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(edge)
         p.end()
@@ -525,56 +534,60 @@ class ContextMenu(QWidget):
             return bool(b.is_autorun())
         return False
 
-    def _draw_switch(self, p, x, cy, on):
-        box(p, R(x, cy - 9, 34, 18), 9, "#38cc8d" if on else "#535a6b")
+    def _draw_switch(self, p, x, cy, on, light=False):
+        c_pal = pal(light)
+        box(p, R(x, cy - 9, 34, 18), 9, c_pal["toggle_on"] if on else c_pal["toggle_off"])
         knob_x = x + 18 if on else x + 2
-        box(p, R(knob_x, cy - 7, 14, 14), 7, WHITE)
+        box(p, R(knob_x, cy - 7, 14, 14), 7, c_pal["knob"])
 
     def paintEvent(self, event):
         self._build_layout()
         info = self.layout_info
         b = self.bar
         theme = b.theme
-        accent = ACCENTS[theme]
+        light = bool(getattr(b, "light", False))
+        c_pal = pal(light)
+        accent = LIGHT_ACCENTS[theme] if light else ACCENTS[theme]
         w, h = self.width(), self.height()
         p = painter(self)
         edge = rounded(R(0.5, 0.5, w - 1, h - 1), 12)
         p.setClipPath(edge)
-        p.fillRect(self.rect(), color("#1c1e22", 0.96))
+        p.fillRect(self.rect(), c_pal["menu_surface"])
         dpr = self.devicePixelRatioF()
-        if self.season != (theme, dpr):
+        if self.season != (theme, dpr, light):
             self.cached = QPixmap(round(w * dpr), round(78 * dpr))
             self.cached.setDevicePixelRatio(dpr)
             self.cached.fill(Qt.transparent)
             q = painter(self.cached)
-            dissolved_panorama(q, w, 78, theme, dpr, base_alpha=0.38, scale_h=105, fade_bottom=True)
+            dissolved_panorama(q, w, 78, theme, dpr, base_alpha=0.28 if light else 0.38, scale_h=105, fade_bottom=True, light=light)
             q.end()
-            self.season = (theme, dpr)
+            self.season = (theme, dpr, light)
         p.drawPixmap(0, 0, self.cached)
-        p.fillRect(self.rect(), gradient(0, 0, 0, h, color("white", 0.03), color("white", 0.0), color("black", 0.14)))
+        p.fillRect(self.rect(), gradient(0, 0, 0, h, color("white", 0.35) if light else color("white", 0.03), color("white", 0.0), c_pal["sheen_bot"]))
 
         for dy in info["divs"]:
-            p.fillRect(R(18, dy, 260, 1), color(WHITE, 0.085))
+            p.fillRect(R(18, dy, 260, 1), c_pal["divider"])
 
         # 1. Mở Tiện ích
         hub_r = info["hub"]
         if self.hover == "hub":
-            box(p, hub_r, 9, color(WHITE, 0.10 if self.pressed == "hub" else 0.065))
+            box(p, hub_r, 9, c_pal["press"] if self.pressed == "hub" else c_pal["hover"])
         glyph(p, 0xe8a9, 29, hub_r.center().y(), 15.5, accent)
-        label(p, R(46, hub_r.top(), 148, hub_r.height()), "Mở Tiện ích", 13.5, 600, WHITE)
+        label(p, R(46, hub_r.top(), 148, hub_r.height()), "Mở Tiện ích", 13.5, 600, c_pal["ink"])
         p.setFont(font(12, 450))
-        p.setPen(QColor(SOFT))
+        p.setPen(QColor(c_pal["soft"]))
         p.drawText(R(188, hub_r.top(), 73, hub_r.height()), Qt.AlignVCenter | Qt.AlignRight, "5 thẻ")
-        glyph(p, 0xe76c, 273, hub_r.center().y(), 10.5, SOFT)
+        glyph(p, 0xe76c, 273, hub_r.center().y(), 10.5, c_pal["soft"])
 
         # 2. Nền Hà Nội · <Mùa>
         season_short, landmark = THEMES[theme][0].split(" · ")
         thy = info["theme_header_y"]
-        label(p, R(18, thy, 142, 18), f"NỀN HÀ NỘI · {season_short.upper()}", 10.5, 650, SOFT)
+        label(p, R(18, thy, 142, 18), f"NỀN HÀ NỘI · {season_short.upper()}", 10.5, 650, c_pal["soft"])
         p.setFont(font(10.5, 500))
-        p.setPen(color(SOFT, 0.72))
+        p.setPen(color(c_pal["soft"], 0.78))
         p.drawText(R(160, thy, 118, 18), Qt.AlignVCenter | Qt.AlignRight, landmark)
 
+        ring_base = "#141923" if light else WHITE
         for i, cx, cy, _ in info["swatches"]:
             key = f"theme_{i}"
             g = QLinearGradient(cx - 7, cy - 7, cx + 7, cy + 7)
@@ -584,57 +597,59 @@ class ContextMenu(QWidget):
             p.setBrush(g)
             p.drawEllipse(P(cx, cy), 9.5, 9.5)
             if not b.seasonal and b.theme == i:
-                p.setPen(QPen(color(WHITE, 0.98), 1.6))
+                p.setPen(QPen(color(ring_base, 0.92 if light else 0.98), 1.6))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(P(cx, cy), 12.5, 12.5)
             elif self.hover == key:
-                p.setPen(QPen(color(WHITE, 0.65), 1.25))
+                p.setPen(QPen(color(ring_base, 0.55 if light else 0.65), 1.25))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(P(cx, cy), 12.5, 12.5)
             elif b.seasonal and b.theme == i:
-                p.setPen(QPen(color(WHITE, 0.42), 1.2))
+                p.setPen(QPen(color(ring_base, 0.36 if light else 0.42), 1.2))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(P(cx, cy), 12.5, 12.5)
 
         ap = info["auto_pill"]
         if b.seasonal:
-            fill = color(accent, 0.24 if self.pressed == "theme_auto" else (0.22 if self.hover == "theme_auto" else 0.18))
-            box(p, ap, 14, fill, color(accent, 0.55))
+            fill = color(accent, 0.20 if self.pressed == "theme_auto" else (0.17 if self.hover == "theme_auto" else 0.14 if light else 0.18))
+            box(p, ap, 14, fill, color(accent, 0.50))
             label(p, ap, "Tự động theo mùa", 11.5, 600, accent, True)
         else:
-            fill = color(WHITE, 0.13 if self.pressed == "theme_auto" else (0.10 if self.hover == "theme_auto" else 0.055))
-            box(p, ap, 14, fill, color(WHITE, 0.10))
-            label(p, ap, "Tự động theo mùa", 11.5, 500, color(WHITE, 0.86), True)
+            fill = c_pal["press"] if self.pressed == "theme_auto" else (c_pal["soft_btn_hover"] if self.hover == "theme_auto" else c_pal["hover"])
+            box(p, ap, 14, fill, c_pal["card_border"] if light else color(WHITE, 0.10))
+            label(p, ap, "Tự động theo mùa", 11.5, 500, color(c_pal["ink"], 0.86), True)
 
         ac_r = info["auto_color"]
         if self.hover == "auto_color":
-            box(p, ac_r, 9, color(WHITE, 0.09 if self.pressed == "auto_color" else 0.055))
-        glyph(p, 0xe790, 29, ac_r.center().y(), 15, accent if b.auto_color else SOFT)
-        label(p, R(46, ac_r.top(), 190, ac_r.height()), "Hòa màu ảnh bìa", 13, 500, WHITE)
-        self._draw_switch(p, 244, ac_r.center().y(), bool(b.auto_color))
+            box(p, ac_r, 9, c_pal["press"] if self.pressed == "auto_color" else c_pal["hover"])
+        glyph(p, 0xe790, 29, ac_r.center().y(), 15, accent if b.auto_color else c_pal["soft"])
+        label(p, R(46, ac_r.top(), 190, ac_r.height()), "Hòa màu ảnh bìa", 13, 500, c_pal["ink"])
+        self._draw_switch(p, 244, ac_r.center().y(), bool(b.auto_color), light)
 
         # 3. Hẹn dừng
         sy = info["sleep_y"]
         secs = info["sleep_secs"]
-        glyph(p, 0xe916, 29, sy + 19, 15.5, "#ffcc92" if secs > 0 else SOFT)
-        label(p, R(46, sy, 90, 38), "Hẹn dừng", 13, 550, WHITE)
+        sleep_ink = "#c25514" if light else "#ffba96"
+        sleep_tint = "#c25514" if light else "#ffac87"
+        glyph(p, 0xe916, 29, sy + 19, 15.5, (sleep_ink if light else "#ffcc92") if secs > 0 else c_pal["soft"])
+        label(p, R(46, sy, 90, 38), "Hẹn dừng", 13, 550, c_pal["ink"])
         if secs > 0:
             cr = info["sleep_cancel"]
-            fill = color("#ffac87", 0.28 if self.pressed == "sleep_cancel" else (0.24 if self.hover == "sleep_cancel" else 0.18))
-            box(p, cr, 13, fill, color("#ffac87", 0.50))
-            label(p, cr, f"Hủy · {secs // 60}:{secs % 60:02d}", 12, 600, "#ffba96", True)
+            fill = color(sleep_tint, 0.24 if self.pressed == "sleep_cancel" else (0.19 if self.hover == "sleep_cancel" else 0.13 if light else 0.18))
+            box(p, cr, 13, fill, color(sleep_tint, 0.45))
+            label(p, cr, f"Hủy · {secs // 60}:{secs % 60:02d}", 12, 600, sleep_ink, True)
         else:
             for mins, pr in info["sleep_pills"]:
                 pk = f"sleep_{mins}"
-                fill = color(WHITE, 0.18 if self.pressed == pk else (0.14 if self.hover == pk else 0.075))
-                box(p, pr, 13, fill, color(WHITE, 0.10))
-                label(p, pr, f"{mins}p", 11.5, 550, WHITE, True)
+                fill = c_pal["press"] if self.pressed == pk else (c_pal["soft_btn_hover"] if self.hover == pk else c_pal["soft_btn"])
+                box(p, pr, 13, fill, c_pal["card_border"] if light else color(WHITE, 0.10))
+                label(p, pr, f"{mins}p", 11.5, 550, c_pal["ink"], True)
 
         # 4. Về góc trái Taskbar (contextual when floating)
         dock_r = info["dock"]
         if dock_r is not None:
-            fill = color(accent, 0.24 if self.pressed == "dock" else (0.18 if self.hover == "dock" else 0.12))
-            box(p, dock_r, 9, fill, color(accent, 0.36))
+            fill = color(accent, 0.20 if self.pressed == "dock" else (0.16 if self.hover == "dock" else 0.11 if light else 0.12))
+            box(p, dock_r, 9, fill, color(accent, 0.34))
             glyph(p, 0xe90c, 29, dock_r.center().y(), 15, accent)
             label(p, R(46, dock_r.top(), 220, dock_r.height()), "Về góc trái Taskbar", 13, 600, accent)
 
@@ -642,20 +657,20 @@ class ContextMenu(QWidget):
         for key, icon_id, text, tr in info["toggles"]:
             on = self._toggle_state(key)
             if self.hover == key:
-                box(p, tr, 9, color(WHITE, 0.09 if self.pressed == key else 0.055))
-            glyph(p, icon_id, 29, tr.center().y(), 15, "#88bbff" if on else SOFT)
-            label(p, R(46, tr.top(), 190, tr.height()), text, 13, 500, WHITE)
-            self._draw_switch(p, 244, tr.center().y(), on)
+                box(p, tr, 9, c_pal["press"] if self.pressed == key else c_pal["hover"])
+            glyph(p, icon_id, 29, tr.center().y(), 15, c_pal["icon_blue"] if on else c_pal["soft"])
+            label(p, R(46, tr.top(), 190, tr.height()), text, 13, 500, c_pal["ink"])
+            self._draw_switch(p, 244, tr.center().y(), on, light)
 
         # 6. Exit
         qr = info["quit"]
         if self.hover == "quit":
-            box(p, qr, 9, color("#ff6b6b", 0.22 if self.pressed == "quit" else 0.14))
-        glyph(p, 0xe711, 29, qr.center().y(), 13, "#ff8c88")
-        label(p, R(46, qr.top(), 220, qr.height()), f"Thoát {b.brand}", 13, 550, "#ff8c88")
+            box(p, qr, 9, c_pal["danger_press"] if self.pressed == "quit" else c_pal["danger_bg"])
+        glyph(p, 0xe711, 29, qr.center().y(), 13, c_pal["danger"])
+        label(p, R(46, qr.top(), 220, qr.height()), f"Thoát {b.brand}", 13, 550, c_pal["danger"])
 
         p.setClipping(False)
-        p.setPen(QPen(color(WHITE, 0.13), 1))
+        p.setPen(QPen(c_pal["border"], 1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(edge)
         p.end()

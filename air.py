@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainterPath, QPen
 from PySide6.QtWidgets import QPushButton, QWidget
 
-from panel_ui import ACCENTS, SOFT, WHITE, Action, Page, box, glyph, hover, init, painter, theme_of
+from panel_ui import ACCENTS, SOFT, WHITE, Action, Page, box, glyph, hover, init, painter, theme_of, is_light, accent_for, pal
 from scenes import P, R, color, font, gradient, label, rounded, spot
 import update_core as core
 
@@ -81,7 +81,19 @@ def normalize_city(city, state=""):
     return raw, raw[:9].rstrip() + "…"
 
 
-def aqi_meta(aqi):
+def aqi_meta(aqi, light=False):
+    if light:
+        if aqi <= 50:
+            return "#158c55", "Tốt", ""
+        if aqi <= 100:
+            return "#a67200", "Trung bình", ""
+        if aqi <= 150:
+            return "#c2540a", "Nhạy cảm", "Nhóm nhạy cảm nên giảm ngoài trời"
+        if aqi <= 200:
+            return "#cc2b31", "Có hại", "Hạn chế ngoài trời · Đeo khẩu trang"
+        if aqi <= 300:
+            return "#783bc4", "Rất có hại", "Tránh ra ngoài · Đóng cửa sổ"
+        return "#a81d54", "Nguy hại", "Ở trong nhà · Bật lọc không khí"
     if aqi <= 50:
         return "#7be5ad", "Tốt", ""
     if aqi <= 100:
@@ -129,7 +141,7 @@ def weather_desc(code):
     }.get(str(code or "").lower(), "Nhiều mây")
 
 
-def draw_weather_icon(p, cx, cy, code="02d", size=24):
+def draw_weather_icon(p, cx, cy, code="02d", size=24, light=False):
     """Crisp vector weather glyph matching IQAir `ic` codes (zero external PNGs)."""
     ic = str(code or "02d").lower()
     p.save()
@@ -139,23 +151,31 @@ def draw_weather_icon(p, cx, cy, code="02d", size=24):
     p.setPen(Qt.NoPen)
     if ic in ("01d", "02d"):
         sun_x, sun_y, sun_r = (0, 0, 6.2) if ic == "01d" else (3.5, -3.5, 5.2)
-        spot(p, sun_x, sun_y, 12 if ic == "01d" else 9, "#ffd86b", 0.30)
-        p.setBrush(QColor("#ffdc73"))
+        spot(p, sun_x, sun_y, 12 if ic == "01d" else 9, "#f5a623" if light else "#ffd86b", 0.24 if light else 0.30)
+        p.setBrush(QColor("#f5a623" if light else "#ffdc73"))
         p.drawEllipse(P(sun_x, sun_y), sun_r, sun_r)
     elif ic in ("01n", "02n"):
         mx, my, mr = (0, 0, 6.2) if ic == "01n" else (3.2, -3.4, 5.0)
-        spot(p, mx, my, 10, "#cfe0ff", 0.24)
-        p.setBrush(QColor("#e3ecff"))
+        spot(p, mx, my, 10, "#4a6491" if light else "#cfe0ff", 0.20 if light else 0.24)
+        p.setBrush(QColor("#4a6491" if light else "#e3ecff"))
         p.drawEllipse(P(mx, my), mr, mr)
-        p.setBrush(QColor("#1e2636"))
+        p.setBrush(QColor("#f4f6fa" if light else "#1e2636"))
         p.drawEllipse(P(mx + mr * 0.45, my - mr * 0.25), mr * 0.85, mr * 0.85)
     if ic not in ("01d", "01n"):
-        c_main = {
-            "04d": "#bfc9dc", "04n": "#b5c0d4",
-            "09d": "#bcc8dd", "09n": "#b1bdd2",
-            "11d": "#aeb9ce", "11n": "#a3aec4",
-            "50d": "#cfd8e8", "50n": "#c2cde0",
-        }.get(ic, "#e8effa")
+        if light:
+            c_main = {
+                "04d": "#687c9b", "04n": "#5c708f",
+                "09d": "#687c9b", "09n": "#5c708f",
+                "11d": "#5f7290", "11n": "#546785",
+                "50d": "#7d90ad", "50n": "#7285a2",
+            }.get(ic, "#7d90ad")
+        else:
+            c_main = {
+                "04d": "#bfc9dc", "04n": "#b5c0d4",
+                "09d": "#bcc8dd", "09n": "#b1bdd2",
+                "11d": "#aeb9ce", "11n": "#a3aec4",
+                "50d": "#cfd8e8", "50n": "#c2cde0",
+            }.get(ic, "#e8effa")
         ox, oy = (-1.5, 3.0) if ic in ("02d", "02n") else (0, 1.5)
         if ic in ("09d", "09n", "10d", "10n", "11d", "11n", "13d", "13n"):
             oy = -0.2
@@ -164,20 +184,20 @@ def draw_weather_icon(p, cx, cy, code="02d", size=24):
         p.drawEllipse(P(ox - 3.2, oy - 1.8), 4.6, 4.6)
         p.drawEllipse(P(ox + 2.8, oy - 1.0), 3.6, 3.6)
     if ic in ("50d", "50n"):
-        p.setPen(QPen(color("#e0e8f5", 0.72), 1.4, Qt.SolidLine, Qt.RoundCap))
+        p.setPen(QPen(color("#5f7394" if light else "#e0e8f5", 0.72), 1.4, Qt.SolidLine, Qt.RoundCap))
         p.drawLine(P(-6.5, 9.2), P(4.5, 9.2))
         p.drawLine(P(-3.5, 12.0), P(7.0, 12.0))
     elif ic in ("09d", "09n", "10d", "10n"):
-        p.setPen(QPen(color("#79c8ff", 0.92), 1.5, Qt.SolidLine, Qt.RoundCap))
+        p.setPen(QPen(color("#2b82d4" if light else "#79c8ff", 0.92), 1.5, Qt.SolidLine, Qt.RoundCap))
         for rx in (-4, 0, 4):
             p.drawLine(P(rx, 7.6), P(rx - 1.3, 11.2))
     elif ic in ("11d", "11n"):
-        p.setPen(QPen(QColor("#ffd86b"), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setPen(QPen(QColor("#d98a00" if light else "#ffd86b"), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.drawLine(P(0.8, 5.8), P(-2.2, 9.2))
         p.drawLine(P(-2.2, 9.2), P(0.9, 9.2))
         p.drawLine(P(0.9, 9.2), P(-1.4, 12.5))
     elif ic in ("13d", "13n"):
-        p.setBrush(QColor("#e8f4ff"))
+        p.setBrush(QColor("#4f86c6" if light else "#e8f4ff"))
         for rx, ry in ((-4, 8.8), (0, 10.6), (4, 8.8)):
             p.drawEllipse(P(rx, ry), 1.25, 1.25)
     p.restore()
@@ -629,32 +649,34 @@ class AirPage(Page):
         p.end()
 
     def _paint_reading(self, p, r):
-        c_hex, aqi_lbl, tip = aqi_meta(r.aqius)
+        light = is_light(self)
+        c_pal = pal(light)
+        c_hex, aqi_lbl, tip = aqi_meta(r.aqius, light)
         # Hero Card (0..186)
-        box(p, R(0, 0, 366, 186), 11, color(WHITE, 0.055), color(WHITE, 0.06))
+        box(p, R(0, 0, 366, 186), 11, c_pal["card"], c_pal["card_border"])
         p.save()
         p.setClipPath(rounded(R(0, 0, 366, 186), 11))
-        spot(p, 84, 76, 134, c_hex, 0.14 if r.aqius < ALERT_THRESHOLD else 0.20)
+        spot(p, 84, 76, 134, c_hex, (0.10 if light else 0.14) if r.aqius < ALERT_THRESHOLD else (0.14 if light else 0.20))
         p.restore()
 
-        label(p, R(18, 20, 180, 16), "CHẤT LƯỢNG KHÔNG KHÍ", 10.5, 650, SOFT)
-        label(p, R(18, 40, 82, 44), str(r.aqius), 38, 700, WHITE)
+        label(p, R(18, 20, 180, 16), "CHẤT LƯỢNG KHÔNG KHÍ", 10.5, 650, c_pal["soft"])
+        label(p, R(18, 40, 82, 44), str(r.aqius), 38, 700, c_pal["ink"])
         f_b = font(11.5, 650)
         bw = math.ceil(QFontMetricsF(f_b).horizontalAdvance(aqi_lbl)) + 20
         bx = 78 if r.aqius < 100 else (100 if r.aqius < 1000 else 118)
-        box(p, R(bx, 51, bw, 23), 11.5, color(c_hex, 0.18), color(c_hex, 0.45))
+        box(p, R(bx, 51, bw, 23), 11.5, color(c_hex, 0.14 if light else 0.18), color(c_hex, 0.45))
         p.setFont(f_b)
         p.setPen(QColor(c_hex))
         p.drawText(R(bx, 51, bw, 23), Qt.AlignCenter, aqi_lbl)
         sub = tip or ("Chỉ số chính: " + pollutant_name(r.mainus))
-        label(p, R(18, 92, 198, 18), sub, 11.5, 500, color(c_hex, 0.90) if tip else SOFT)
+        label(p, R(18, 92, 198, 18), sub, 11.5, 500, color(c_hex, 0.90) if tip else c_pal["soft"])
 
-        p.fillRect(R(226, 26, 1, 84), color(WHITE, 0.10))
+        p.fillRect(R(226, 26, 1, 84), c_pal["divider"])
 
-        draw_weather_icon(p, 258, 54, r.icon, 32)
-        label(p, R(282, 37, 74, 34), f"{r.temp}°C", 26, 700, WHITE)
-        label(p, R(240, 75, 114, 18), weather_desc(r.icon), 12, 550, WHITE, True)
-        label(p, R(240, 93, 114, 16), f"{r.city} · {r.updated_at}", 11, 450, SOFT, True)
+        draw_weather_icon(p, 258, 54, r.icon, 32, light=light)
+        label(p, R(282, 37, 74, 34), f"{r.temp}°C", 26, 700, c_pal["ink"])
+        label(p, R(240, 75, 114, 18), weather_desc(r.icon), 12, 550, c_pal["ink"], True)
+        label(p, R(240, 93, 114, 16), f"{r.city} · {r.updated_at}", 11, 450, c_pal["soft"], True)
 
         bar_x, bar_y, bar_w, bar_h = 18, 140, 330, 7
         segs = (("#7be5ad", 50), ("#ffd86b", 50), ("#ffa45b", 50), ("#ff7675", 50), ("#c59bff", 100), ("#e57399", 50))
@@ -668,8 +690,8 @@ class AirPage(Page):
             cx += sw
         p.restore()
         pos_x = bar_x + bar_w * min(340, r.aqius) / total
-        p.setPen(QPen(QColor("#141820"), 2.0))
-        p.setBrush(QColor(WHITE))
+        p.setPen(QPen(QColor("#ffffff" if light else "#141820"), 2.0))
+        p.setBrush(QColor(c_pal["ink"]))
         p.drawEllipse(P(pos_x, bar_y + bar_h / 2), 6.0, 6.0)
         for txt, pct, align in (
             ("0", 0.0, Qt.AlignLeft),
@@ -681,21 +703,21 @@ class AirPage(Page):
         ):
             rx = bar_x if align == Qt.AlignLeft else (bar_x + bar_w - 34 if align == Qt.AlignRight else bar_x + bar_w * pct - 17)
             p.setFont(font(9.5, 500))
-            p.setPen(color(SOFT, 0.78))
+            p.setPen(color(c_pal["soft"], 0.82))
             p.drawText(R(rx, bar_y + 13, 34, 15), align | Qt.AlignVCenter, txt)
 
         # 3 metric mini-cards (198..278, h = 80) with seasonal-accent icons & large values
-        accent = ACCENTS[theme_of(self)]
+        accent = accent_for(self)
         metrics = (
-            ("humidity", "Độ ẩm", str(r.humidity), "%", 23, 15, color(WHITE, 0.82)),
-            ("wind", "Gió", f"{r.wind_kmh}", " km/h", 21, 12, color(SOFT, 0.90)),
-            ("pressure", "Áp suất", str(r.pressure), " hPa", 21, 12, color(SOFT, 0.90)),
+            ("humidity", "Độ ẩm", str(r.humidity), "%", 23, 15, color(c_pal["ink"], 0.78)),
+            ("wind", "Gió", f"{r.wind_kmh}", " km/h", 21, 12, color(c_pal["soft"], 0.90)),
+            ("pressure", "Áp suất", str(r.pressure), " hPa", 21, 12, color(c_pal["soft"], 0.90)),
         )
         for i, (m_kind, m_lbl, m_num, m_unit, num_sz, unit_sz, unit_ink) in enumerate(metrics):
             mx = i * 125
             my = 198
-            box(p, R(mx, my, 116, 80), 11, color(WHITE, 0.055), color(WHITE, 0.06))
-            label(p, R(mx + 12, my + 14, 72, 18), m_lbl, 11.5, 500, SOFT)
+            box(p, R(mx, my, 116, 80), 11, c_pal["card"], c_pal["card_border"])
+            label(p, R(mx + 12, my + 14, 72, 18), m_lbl, 11.5, 500, c_pal["soft"])
             draw_metric_icon(p, m_kind, mx + 96, my + 22, accent)
             f_num = font(num_sz, 700)
             f_unit = font(unit_sz, 600 if m_kind == "humidity" else 550)
@@ -704,61 +726,64 @@ class AirPage(Page):
             w_num = QFontMetricsF(f_num).horizontalAdvance(m_num)
             base_y = my + 58
             p.setFont(f_num)
-            p.setPen(QColor(WHITE))
+            p.setPen(QColor(c_pal["ink"]))
             p.drawText(P(mx + 12, base_y), m_num)
             p.setFont(f_unit)
             p.setPen(QColor(unit_ink))
             p.drawText(P(mx + 12 + w_num, base_y), m_unit)
 
         # Sleek single-line GPS status bar (290..337, h = 47 — NO Refresh button, NO region picker)
-        box(p, R(0, 290, 366, 47), 11, color(WHITE, 0.050), color(WHITE, 0.06))
-        glyph(p, 0xe707, 22, 313.5, 14.5, "#81e5dd")
-        label(p, R(38, 290, 146, 47), r.city, 12.5, 600, WHITE)
+        box(p, R(0, 290, 366, 47), 11, c_pal["card"], c_pal["card_border"])
+        glyph(p, 0xe707, 22, 313.5, 14.5, "#0a807d" if light else "#81e5dd")
+        label(p, R(38, 290, 146, 47), r.city, 12.5, 600, c_pal["ink"])
         nxt = next_scan_time().strftime("%H:%M")
         right_txt = f"{r.updated_at} · Kế tiếp {nxt} · IQAir"
         p.setFont(font(11.5, 450))
-        p.setPen(color(SOFT, 0.85))
+        p.setPen(color(c_pal["soft"], 0.88))
         p.drawText(R(174, 290, 178, 47), Qt.AlignVCenter | Qt.AlignRight, right_txt)
 
     def _paint_status(self, p):
+        light = is_light(self)
+        c_pal = pal(light)
         st = self.service.state
-        box(p, R(0, 0, 366, 337), 11, color(WHITE, 0.055), color(WHITE, 0.06))
-        accent = ACCENTS[theme_of(self)]
+        box(p, R(0, 0, 366, 337), 11, c_pal["card"], c_pal["card_border"])
+        accent = accent_for(self)
+        teal = "#0a807d" if light else "#81e5dd"
         if st == "denied_os":
-            spot(p, 183, 120, 92, "#ffac87", 0.14)
-            glyph(p, 0xe707, 183, 108, 30, "#ffac87")
-            label(p, R(24, 144, 318, 28), "Quyền Vị trí Windows đang tắt", 16, 650, WHITE, True)
+            spot(p, 183, 120, 92, c_pal["mic_off"], 0.14)
+            glyph(p, 0xe707, 183, 108, 30, c_pal["mic_off"])
+            label(p, R(24, 144, 318, 28), "Quyền Vị trí Windows đang tắt", 16, 650, c_pal["ink"], True)
             p.setFont(font(12.5, 450))
-            p.setPen(color(SOFT, 0.92))
+            p.setPen(color(c_pal["soft"], 0.92))
             p.drawText(R(34, 174, 298, 44), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
                        "Hãy bật quyền Vị trí (Location) cho ứng dụng để Kenamic tự lấy thời tiết & AQI.")
         elif st == "denied_app":
             spot(p, 183, 120, 92, accent, 0.12)
-            glyph(p, 0xe707, 183, 108, 30, SOFT)
-            label(p, R(24, 144, 318, 28), "Đã tắt định vị GPS", 16, 650, WHITE, True)
+            glyph(p, 0xe707, 183, 108, 30, c_pal["soft"])
+            label(p, R(24, 144, 318, 28), "Đã tắt định vị GPS", 16, 650, c_pal["ink"], True)
             p.setFont(font(12.5, 450))
-            p.setPen(color(SOFT, 0.92))
+            p.setPen(color(c_pal["soft"], 0.92))
             p.drawText(R(34, 174, 298, 44), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
                        "Kenamic không truy cập tọa độ của bạn. Bạn có thể bật lại bất cứ lúc nào.")
         elif st == "consent":
-            spot(p, 183, 120, 92, "#81e5dd", 0.14)
-            glyph(p, 0xe707, 183, 108, 30, "#81e5dd")
-            label(p, R(24, 144, 318, 28), "Cần quyền truy cập định vị", 16, 650, WHITE, True)
+            spot(p, 183, 120, 92, teal, 0.14)
+            glyph(p, 0xe707, 183, 108, 30, teal)
+            label(p, R(24, 144, 318, 28), "Cần quyền truy cập định vị", 16, 650, c_pal["ink"], True)
             p.setFont(font(12.5, 450))
-            p.setPen(color(SOFT, 0.92))
+            p.setPen(color(c_pal["soft"], 0.92))
             p.drawText(R(34, 174, 298, 44), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
                        "Cho phép GPS để tự động cập nhật thời tiết & chất lượng không khí mỗi giờ lúc xx:05.")
         elif st == "loading":
-            spot(p, 183, 148, 92, "#81e5dd", 0.14)
-            glyph(p, 0xe707, 183, 134, 30, "#81e5dd")
-            label(p, R(24, 172, 318, 28), "Đang lấy dữ liệu GPS & IQAir…", 15.5, 650, WHITE, True)
-            label(p, R(24, 200, 318, 22), "Tự động cập nhật mỗi giờ lúc xx:05", 12.5, 450, SOFT, True)
+            spot(p, 183, 148, 92, teal, 0.14)
+            glyph(p, 0xe707, 183, 134, 30, teal)
+            label(p, R(24, 172, 318, 28), "Đang lấy dữ liệu GPS & IQAir…", 15.5, 650, c_pal["ink"], True)
+            label(p, R(24, 200, 318, 22), "Tự động cập nhật mỗi giờ lúc xx:05", 12.5, 450, c_pal["soft"], True)
         else:
-            spot(p, 183, 146, 92, "#ffac87", 0.13)
-            glyph(p, 0xe7ba, 183, 132, 30, "#ffac87")
-            label(p, R(24, 170, 318, 28), "Chưa thể lấy dữ liệu không khí", 15.5, 650, WHITE, True)
+            spot(p, 183, 146, 92, c_pal["mic_off"], 0.13)
+            glyph(p, 0xe7ba, 183, 132, 30, c_pal["mic_off"])
+            label(p, R(24, 170, 318, 28), "Chưa thể lấy dữ liệu không khí", 15.5, 650, c_pal["ink"], True)
             p.setFont(font(12.5, 450))
-            p.setPen(color(SOFT, 0.92))
+            p.setPen(color(c_pal["soft"], 0.92))
             p.drawText(R(34, 200, 298, 48), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
                        self.service.error or "Hệ thống sẽ tự động thử lại.")
 
@@ -772,14 +797,15 @@ class _GpsAllowButton(QPushButton):
 
     def paintEvent(self, event):
         p = painter(self)
+        c_pal = pal(is_light(self))
         w, h = self.width(), self.height()
-        c = QColor(ACCENTS[theme_of(self)])
+        c = QColor(accent_for(self))
         if hover(self):
             c = c.lighter(106)
         if self.isDown():
             c = c.darker(118)
         box(p, R(0, 0, w, h), h / 2, c)
-        label(p, R(10, 0, w - 20, h), self.text(), 13.5, 650, "#101725", True)
+        label(p, R(10, 0, w - 20, h), self.text(), 13.5, 650, c_pal["primary_ink"], True)
         p.end()
 
 
@@ -829,21 +855,24 @@ class LocationConsentOverlay(QWidget):
 
     def paintEvent(self, event):
         p = painter(self)
+        light = is_light(self)
+        c_pal = pal(light)
+        teal = "#0a807d" if light else "#81e5dd"
         outer = rounded(R(0.5, 0.5, 397, 488), 12)
         p.setClipPath(outer)
-        p.fillRect(self.rect(), color("#090d16", 0.72))
+        p.fillRect(self.rect(), c_pal["overlay_scrim"])
         card = self.card_rect
-        p.setPen(QPen(color(WHITE, 0.15), 1))
-        p.setBrush(gradient(0, card.top(), 0, card.bottom(), "#22252b", "#181a1f"))
+        p.setPen(QPen(c_pal["border"], 1))
+        p.setBrush(gradient(0, card.top(), 0, card.bottom(), c_pal["overlay_top"], c_pal["overlay_bot"]))
         p.drawRoundedRect(card, 14, 14)
 
-        box(p, R(42, 164, 38, 38), 12, color("#81e5dd", 0.14))
-        glyph(p, 0xe707, 61, 183, 18, "#81e5dd")
-        label(p, R(90, 163, 266, 22), "Cho phép truy cập định vị?", 15.5, 650, WHITE)
-        label(p, R(90, 185, 266, 17), "Tự động lấy thời tiết & AQI theo GPS", 11.5, 450, SOFT)
+        box(p, R(42, 164, 38, 38), 12, color(teal, 0.14))
+        glyph(p, 0xe707, 61, 183, 18, teal)
+        label(p, R(90, 163, 266, 22), "Cho phép truy cập định vị?", 15.5, 650, c_pal["ink"])
+        label(p, R(90, 185, 266, 17), "Tự động lấy thời tiết & AQI theo GPS", 11.5, 450, c_pal["soft"])
 
         p.setFont(font(12, 450))
-        p.setPen(color("#d8e1ef", 0.92))
+        p.setPen(color("#3c485b" if light else "#d8e1ef", 0.92))
         p.drawText(
             R(42, 216, 314, 62),
             Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,

@@ -19,19 +19,26 @@ p = QPainter(out)
 try:
     smooth(p)
     for bar.theme in range(len(THEMES)):
-        for column, air.reading in enumerate((None, reading)):
-            p.save()
-            p.translate(12+455*column, 12+204*bar.theme)
-            card.draw(p)
-            p.restore()
-            assert set(card.hit) == {"0", "1", "2", "3"} | ({"air"} if column else set())
-            for i in range(4):
-                assert card.item(P(292+39*i, 162)) == str(i)
-            for x in (260, 369):
-                assert card.item(P(x, 108)) == ("air" if column else "")
+        for light_mode in (False, True):
+            bar.light = light_mode
+            for column, air.reading in enumerate((None, reading)):
+                if not light_mode:
+                    p.save()
+                    p.translate(12+455*column, 12+204*bar.theme)
+                    card.draw(p)
+                    p.restore()
+                else:
+                    card.grab()
+                assert set(card.hit) == {"0", "1", "2", "3"} | ({"air"} if column else set())
+                for i in range(4):
+                    assert card.item(P(292+39*i, 162)) == str(i)
+                for x in (260, 369):
+                    assert card.item(P(x, 108)) == ("air" if column else "")
     bar.track = Track("Title", "Artist", "", True, 89, 217, 1, now(), b"", True, True, True)
-    card.grab()
-    assert set(card.hit) == {"prev", "toggle", "next", "seek"}
+    for light_mode in (False, True):
+        bar.light = light_mode
+        card.grab()
+        assert set(card.hit) == {"prev", "toggle", "next", "seek"}
 finally:
     p.end()
 
@@ -54,15 +61,18 @@ def snapshot(draw):
         painter.end()
     return pix.toImage()
 
-for pill.theme in range(len(THEMES)):
-    for pill.hub.air.reading in (None, reading):
-        pill.resize(pill.idle_width(), 47)
-        for pill.phase in (0, .125, 1.25, 5):
+for light_mode in (False, True):
+    pill.light = light_mode
+    for pill.theme in range(len(THEMES)):
+        for pill.hub.air.reading in (None, reading):
+            pill.resize(pill.idle_width(), 47)
+            for pill.phase in (0, .125, 1.25, 5):
+                assert snapshot(pill.draw_idle) == snapshot(pill.draw), (light_mode, pill.theme, pill.phase)
+            cached = pill._idle_pix
+            pill.phase += .125
             assert snapshot(pill.draw_idle) == snapshot(pill.draw)
-        cached = pill._idle_pix
-        pill.phase += .125
-        assert snapshot(pill.draw_idle) == snapshot(pill.draw)
-        assert pill._idle_pix is cached
+            assert pill._idle_pix is cached
+pill.light = False
 
 # Avoid stale text or a missing transition when leaving the idle state.
 pill.notice_end = now() + 2

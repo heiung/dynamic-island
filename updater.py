@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, QUrl, Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
 import update_core as core
-from panel_ui import Page, Toggle, Action, WHITE, SOFT, ACCENTS, painter, glyph, box
+from panel_ui import Page, Toggle, Action, WHITE, SOFT, ACCENTS, painter, glyph, box, is_light, accent_for, pal
 from scenes import R, label, color, spot
 
 
@@ -174,11 +174,7 @@ class UpdatePage(Page):
         self.notes = QPlainTextEdit(self)
         self.notes.setReadOnly(True)
         self.notes.setGeometry(17, 61, 336, 107)
-        self.notes.setStyleSheet("""QPlainTextEdit {background:transparent;color:#c6d1e5;
-            border:0;font:13px 'Segoe UI';padding:0;}
-            QScrollBar:vertical {background:transparent;width:5px;}
-            QScrollBar::handle:vertical {background:#53637a;border-radius:2px;}
-            QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}""")
+        self.refresh_theme()
         self.action = Action(self, (16, 179, 283, 41), "Kiểm tra cập nhật", self.u.click, 0xe72c, "primary")
         self.link = Action(self, (309, 179, 41, 41), "Xem trên GitHub",
                            lambda: QDesktopServices.openUrl(QUrl(core.RELEASES)), 0xe8a7, "circle")
@@ -190,6 +186,21 @@ class UpdatePage(Page):
         self.auto.setToolTip("Kiểm tra sau khi mở ứng dụng và mỗi 6 giờ.")
         self.u.changed.connect(self.refresh)
         self.refresh()
+
+    def refresh_theme(self):
+        if is_light(self):
+            self.notes.setStyleSheet("""QPlainTextEdit {background:transparent;color:#3c485b;
+                border:0;font:13px 'Segoe UI';padding:0;}
+                QScrollBar:vertical {background:transparent;width:5px;}
+                QScrollBar::handle:vertical {background:#a8b2c2;border-radius:2px;}
+                QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}""")
+        else:
+            self.notes.setStyleSheet("""QPlainTextEdit {background:transparent;color:#c6d1e5;
+                border:0;font:13px 'Segoe UI';padding:0;}
+                QScrollBar:vertical {background:transparent;width:5px;}
+                QScrollBar::handle:vertical {background:#53637a;border-radius:2px;}
+                QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}""")
+        self.update()
 
     def check_toggle(self, enabled):
         self.u.prefs.setValue("checkUpdates", enabled)
@@ -238,17 +249,19 @@ class UpdatePage(Page):
 
     def paintEvent(self, event):
         p = painter(self)
-        accent = ACCENTS[self.panel.hub.bar.theme]
-        box(p, R(0,0,366,234), 11, color(WHITE,.055), color(WHITE,.06))
-        box(p, R(0,240,366,96), 11, color(WHITE,.055), color(WHITE,.06))
-        p.fillRect(R(46,287,305,1), color(WHITE,.09))
+        light = is_light(self)
+        c_pal = pal(light)
+        accent = accent_for(self)
+        box(p, R(0,0,366,234), 11, c_pal["card"], c_pal["card_border"])
+        box(p, R(0,240,366,96), 11, c_pal["card"], c_pal["card_border"])
+        p.fillRect(R(46,287,305,1), c_pal["divider"])
         spot(p,35,32,60,accent,.12)
         box(p,R(16,13,38,38),13,color(accent,.14))
         glyph(p, {"error":0xe7ba, "current":0xe73e, "available":0xe896}.get(self.u.phase,0xe895),
               35,32,20,accent)
-        label(p,R(66,9,295,24),self.head,16,650,WHITE)
-        label(p,R(66,32,290,21),self.sub,12,500,SOFT)
+        label(p,R(66,9,295,24),self.head,16,650,c_pal["ink"])
+        label(p,R(66,32,290,21),self.sub,12,500,c_pal["soft"])
         if self.u.phase == "downloading":
-            box(p, R(18,169,330,3),1.5,color(WHITE,.15))
+            box(p, R(18,169,330,3),1.5,color("#0f172a",.12) if light else color(WHITE,.15))
             box(p, R(18,169,3.3*self.u.percent,3),1.5,accent)
         p.end()

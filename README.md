@@ -97,7 +97,7 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 
 ## Hà Nội và điều khiển nhanh
 
-- **Hà Nội** tự đổi theo tháng trên máy. Tháng 2–4 là Hồ Gươm mùa xuân, tháng 5–7 là Hồ Tây mùa hạ, tháng 8–10 là Cột Cờ mùa thu, tháng 11–1 là Long Biên mùa đông. Chọn một cảnh để giữ cố định. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Đĩa vinyl xoay khi đang phát và dừng khi tạm dừng hoặc bật Giảm chuyển động.
+- **Hà Nội** tự đổi theo tháng trên máy. Tháng 2–4 là Hồ Gươm mùa xuân, tháng 5–7 là Hồ Tây mùa hạ, tháng 8–10 là Cột Cờ mùa thu, tháng 11–1 là Long Biên mùa đông. Chọn một cảnh để giữ cố định. Giao diện viên thuốc, bảng nhạc, menu chuột phải, bảng Tiện ích và Bộ trộn tự đồng bộ theo Taskbar **sáng / tối** của Windows 11. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Đĩa vinyl xoay khi đang phát và dừng khi tạm dừng hoặc bật Giảm chuyển động.
 - **Âm lượng từng ứng dụng** có thanh riêng cho các ứng dụng có phiên âm thanh trên thiết bị mặc định. Các tab cùng trình duyệt dùng chung một thanh. Chọn Làm mới sau khi mở ứng dụng mới.
 - **Hẹn dừng nhạc** tạm dừng phiên phát Windows đang hoạt động sau 15, 30 hoặc 60 phút. Trình phát cần hỗ trợ lệnh tạm dừng của Windows. Chọn Hủy hẹn để bỏ bộ đếm. Thoát ứng dụng cũng hủy hẹn.
 - Giữ chuột trái và kéo viên thuốc đến vị trí bất kỳ, kể cả màn hình khác. Vị trí được lưu theo màn hình. Kéo viên thuốc lại gần góc dưới bên trái Taskbar để tự hút về như ban đầu, hoặc bấm chuột phải → **Về góc trái Taskbar** khi đang ở chế độ nổi. Nếu không thấy viên thuốc, mở menu từ biểu tượng khay hệ thống.

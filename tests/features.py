@@ -192,3 +192,50 @@ assert not cm.grab().isNull()
 cm.trigger("dock")
 assert not cm.isVisible() and not b.floating and b.docked and b.x()==0
 print("Fluent ContextMenu OK")
+# Verify automatic Light/Dark Windows Taskbar theme detection and live switching.
+import desktop, winreg
+from unittest.mock import patch
+from hub import Panel
+class _FakeKey:
+    def __init__(self, values): self.values = values
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+def _mock_reg(pers, dwm=None):
+    def open_key(root, path):
+        if path.endswith("Personalize"):
+            return _FakeKey(pers)
+        if dwm is not None and path.endswith("DWM"):
+            return _FakeKey(dwm)
+        raise OSError("missing")
+    def query_val(key, name):
+        if name not in key.values:
+            raise OSError("missing")
+        return (key.values[name], 4)
+    return patch.object(winreg, "OpenKey", side_effect=open_key), patch.object(winreg, "QueryValueEx", side_effect=query_val)
+for pers, dwm, expected in (
+    ({"SystemUsesLightTheme": 0, "ColorPrevalence": 0}, None, False),
+    ({"SystemUsesLightTheme": 1, "ColorPrevalence": 0}, None, True),
+    ({"AppsUseLightTheme": 1, "ColorPrevalence": 0}, None, True),
+    ({"SystemUsesLightTheme": 1, "ColorPrevalence": 1}, {"ColorizationColor": 0xFF1A2B3C}, False),
+    ({"SystemUsesLightTheme": 0, "ColorPrevalence": 1}, {"ColorizationColor": 0xFFEAF0F8}, True),
+):
+    p1, p2 = _mock_reg(pers, dwm)
+    with p1, p2:
+        assert desktop.taskbar_light() is expected, (pers, dwm, expected)
+with patch.object(winreg, "OpenKey", side_effect=OSError("missing")):
+    assert desktop.taskbar_light() is False
+b.hub.panel = Panel(b.hub)
+b.mixer = Mixer(b)
+for mode in (True, False, True):
+    with patch("island.taskbar_light", return_value=mode):
+        b.sync_appearance()
+    assert b.light is mode
+    assert not b.grab().isNull()
+    b.card.amount = 1
+    assert not b.card.grab().isNull()
+    assert not b.hub.panel.grab().isNull()
+    assert not b.mixer.grab().isNull()
+    b.menu()
+    assert not b.context_menu.grab().isNull()
+    b.context_menu.close()
+print("Light/Dark Taskbar theme detection and live switching OK")

@@ -97,42 +97,49 @@ assert h.event[0]=="zalo"
 h.activate()
 assert h.zalo.actions.get_nowait()=="Demo"
 print("Battery, mic, connection and Zalo action routing OK")
-for docked,size in ((True,(216,47)),(True,(304,47)),(False,(188,38)),(False,(274,38))):
-    for i in range(4):
-        b.theme=i
-        b.docked=docked
-        b.resize(*size)
-        b.grab()
-        comp=QPixmap(b.background.size())
-        comp.setDevicePixelRatio(b.background.devicePixelRatio())
-        comp.fill(QColor("#202120"))
-        cp=QPainter(comp)
-        cp.drawPixmap(0,0,b.background)
-        cp.end()
-        img=comp.toImage()
-        dpr=comp.devicePixelRatio()
-        y=round(10*dpr)
-        end_x=size[0]-(2 if docked else size[1]/2+2)
-        for x in range(round(89*dpr),round(end_x*dpr)):
-            delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
-            assert delta<4,(docked,i,x,delta)
-print("All four backgrounds passed seam check (docked & floating)")
-b.docked=True
-h.alert("update","Đã cập nhật Kenamic","Phiên bản 1.3.2")
-nw=h.event_width()
-b.resize(nw,47)
-b.grab()
-comp=QPixmap(h._veil_pix.size())
-comp.setDevicePixelRatio(h._veil_pix.devicePixelRatio())
-comp.fill(QColor("#202120"))
-cp=QPainter(comp)
-cp.drawPixmap(0,0,h._veil_pix)
-cp.end()
-img=comp.toImage()
-dpr=comp.devicePixelRatio()
-y=round(24*dpr)
-for x in range(round(nw*0.56*dpr),round((nw-2)*dpr)):
-    delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
-    assert delta<4,(x,delta)
-h.dismiss()
-print("N2 notification dissolve tail passed seam check")
+for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
+    b.light=light_mode
+    b.cache_id=None
+    for docked,size in ((True,(216,47)),(True,(304,47)),(False,(188,38)),(False,(274,38))):
+        for i in range(4):
+            b.theme=i
+            b.docked=docked
+            b.resize(*size)
+            b.grab()
+            comp=QPixmap(b.background.size())
+            comp.setDevicePixelRatio(b.background.devicePixelRatio())
+            comp.fill(QColor(bg_hex))
+            cp=QPainter(comp)
+            cp.drawPixmap(0,0,b.background)
+            cp.end()
+            img=comp.toImage()
+            dpr=comp.devicePixelRatio()
+            y=round(10*dpr)
+            end_x=size[0]-(2 if docked else size[1]/2+2)
+            for x in range(round(89*dpr),round(end_x*dpr)):
+                delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
+                assert delta<4,(light_mode,docked,i,x,delta)
+print("All four backgrounds passed seam check (docked & floating, dark & light)")
+for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
+    b.light=light_mode
+    b.docked=True
+    h._veil_key=None
+    h.alert("update","Đã cập nhật Kenamic","Phiên bản 1.3.2")
+    nw=h.event_width()
+    b.resize(nw,47)
+    b.grab()
+    comp=QPixmap(h._veil_pix.size())
+    comp.setDevicePixelRatio(h._veil_pix.devicePixelRatio())
+    comp.fill(QColor(bg_hex))
+    cp=QPainter(comp)
+    cp.drawPixmap(0,0,h._veil_pix)
+    cp.end()
+    img=comp.toImage()
+    dpr=comp.devicePixelRatio()
+    y=round(24*dpr)
+    for x in range(round(nw*0.56*dpr),round((nw-2)*dpr)):
+        delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
+        assert delta<4,(light_mode,x,delta)
+    h.dismiss()
+b.light=False
+print("N2 notification dissolve tail passed seam check (dark & light)")

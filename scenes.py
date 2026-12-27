@@ -76,6 +76,8 @@ THEMES = [
     ("Đông · Long Biên", "#7396bf","#ffdcc3","#547598","#152238","#dbeeff","#284760")
 ]
 ACCENTS = ("#ffc4d9","#81e5dd","#ffcc92","#a7ccff")
+LIGHT_ACCENTS = ("#c43b6f","#0a807d","#c25b16","#2c64ab")
+LIGHT_MIST = ("#f6f2f4","#f1f7f8","#f7f3ee","#f2f5fa")
 
 def ink(p,c):
     p.setPen(Qt.NoPen)
@@ -233,7 +235,7 @@ def branch(p,season,rng):
                 c=rng.choice(["#f38122","#ffde58",bloom,"#b3421d"])
                 poly(p,c,(x-3,y-1),(x,y+3),(x+5,y-1),(x,y-2))
 
-def panorama(p,season,compact=False):
+def panorama(p,season,compact=False,light=False):
     rng=Random(91+season)
     name,sky,glow,water,base,bloom,deep=THEMES[season]
     p.fillRect(R(0,0,440,192),gradient(0,0,0,116,sky,glow))
@@ -276,8 +278,13 @@ def panorama(p,season,compact=False):
     if season==3:
         for y in (83,101,119):
             oval(p,color("#d6f0ff",.11),70,y,130,4)
-    p.fillRect(R(0,0,440,192),gradient(0,116,0,192,color(base,0),color(base,.79),base))
-    p.fillRect(R(0,0,440,192),gradient(114,0,214,0,color(base,0),color(base,.50),base))
+    if light:
+        mist=LIGHT_MIST[season]
+        p.fillRect(R(0,0,440,192),gradient(0,134,0,192,color(mist,0),color(mist,.52),color(mist,.90)))
+        p.fillRect(R(0,0,440,192),gradient(124,0,218,0,color(mist,0),color(mist,.55),mist))
+    else:
+        p.fillRect(R(0,0,440,192),gradient(0,116,0,192,color(base,0),color(base,.79),base))
+        p.fillRect(R(0,0,440,192),gradient(114,0,214,0,color(base,0),color(base,.50),base))
     if not compact:
         spot(p,391,0,240,sky,.29)
 
@@ -318,7 +325,7 @@ def _make_layer(w,h,dpr):
     pix.fill(Qt.transparent)
     return pix
 
-def dissolved_panorama(p,w,h,theme,dpr=1.0,base_alpha=0.92,scale_h=None,fade_bottom=False):
+def dissolved_panorama(p,w,h,theme,dpr=1.0,base_alpha=0.92,scale_h=None,fade_bottom=False,light=False):
     """Draw Hanoi panorama smoothly dissolved horizontally (and optionally vertically) over glass."""
     art=_make_layer(w,h,dpr)
     q=QPainter(art)
@@ -326,7 +333,7 @@ def dissolved_panorama(p,w,h,theme,dpr=1.0,base_alpha=0.92,scale_h=None,fade_bot
     s=(scale_h or h)/192.0
     q.save()
     q.scale(s,s)
-    panorama(q,theme,True)
+    panorama(q,theme,True,light=light)
     q.restore()
     q.setCompositionMode(QPainter.CompositionMode_DestinationIn)
     hm=QLinearGradient(0,0,w,0)
@@ -357,35 +364,57 @@ def dissolved_panorama(p,w,h,theme,dpr=1.0,base_alpha=0.92,scale_h=None,fade_bot
     else:
         p.drawPixmap(0,0,art)
 
-def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
+def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False,light=False):
     """Dissolving frosted-glass Hanoi backdrop for docked taskbar and floating modes."""
     if docked:
         veil=_make_layer(w,h,dpr)
         vq=QPainter(veil)
         g_veil=QLinearGradient(0,0,0,h)
-        g_veil.setColorAt(0.0,color("white",.055))
-        g_veil.setColorAt(0.55,color("white",.02))
-        g_veil.setColorAt(1.0,color("black",.05))
+        if light:
+            g_veil.setColorAt(0.0,color("white",.36))
+            g_veil.setColorAt(0.55,color("#f4f6fa",.24))
+            g_veil.setColorAt(1.0,color("#e6ebf4",.14))
+        else:
+            g_veil.setColorAt(0.0,color("white",.055))
+            g_veil.setColorAt(0.55,color("white",.02))
+            g_veil.setColorAt(1.0,color("black",.05))
         vq.fillRect(R(0,0,w,h),g_veil)
         vq.setCompositionMode(QPainter.CompositionMode_DestinationIn)
         vmask=QLinearGradient(0,0,w,0)
-        vmask.setColorAt(0.0,QColor(0,0,0,255))
-        vmask.setColorAt(0.58,QColor(0,0,0,180))
-        vmask.setColorAt(0.92,QColor(0,0,0,20))
-        vmask.setColorAt(1.0,QColor(0,0,0,0))
+        if light:
+            vmask.setColorAt(0.0,QColor(0,0,0,255))
+            vmask.setColorAt(0.50,QColor(0,0,0,175))
+            for i in range(1,9):
+                t=i/8.0
+                e=1.0-(3*t*t-2*t*t*t)
+                vmask.setColorAt(min(0.999,0.50+0.50*t),QColor(0,0,0,round(175*e)))
+            vmask.setColorAt(1.0,QColor(0,0,0,0))
+        else:
+            vmask.setColorAt(0.0,QColor(0,0,0,255))
+            vmask.setColorAt(0.58,QColor(0,0,0,180))
+            vmask.setColorAt(0.92,QColor(0,0,0,20))
+            vmask.setColorAt(1.0,QColor(0,0,0,0))
         vq.fillRect(R(0,0,w,h),vmask)
         vq.end()
         p.drawPixmap(0,0,veil)
     else:
         p.save()
         p.setClipPath(rounded(R(0,0,w,h),h/2))
-        p.fillRect(R(0,0,w,h),color("#101216",.56))
-        p.fillRect(R(0,0,w,h),color("white",.06))
-        spec=QLinearGradient(0,0,0,h*.52)
-        spec.setColorAt(0.0,color("white",.14))
-        spec.setColorAt(0.55,color("white",.04))
-        spec.setColorAt(1.0,color("white",0))
-        p.fillRect(R(0,0,w,h*.52),spec)
+        if light:
+            p.fillRect(R(0,0,w,h),color("#f5f7fb",.90))
+            spec=QLinearGradient(0,0,0,h*.52)
+            spec.setColorAt(0.0,color("white",.65))
+            spec.setColorAt(0.55,color("white",.20))
+            spec.setColorAt(1.0,color("white",0))
+            p.fillRect(R(0,0,w,h*.52),spec)
+        else:
+            p.fillRect(R(0,0,w,h),color("#101216",.56))
+            p.fillRect(R(0,0,w,h),color("white",.06))
+            spec=QLinearGradient(0,0,0,h*.52)
+            spec.setColorAt(0.0,color("white",.14))
+            spec.setColorAt(0.55,color("white",.04))
+            spec.setColorAt(1.0,color("white",0))
+            p.fillRect(R(0,0,w,h*.52),spec)
         p.restore()
 
     sharp=_make_layer(w,h,dpr)
@@ -394,7 +423,7 @@ def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
     s=h/128.0
     q.save()
     q.scale(s,s)
-    panorama(q,theme,True)
+    panorama(q,theme,True,light=light)
     q.restore()
     q.end()
 
@@ -402,23 +431,43 @@ def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
     q=QPainter(art)
     q.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
     q.drawPixmap(0,0,sharp)
-    blur_mix=(.45 if playing else .18) if docked else (.42 if playing else .16)
+    if light:
+        blur_mix=(.28 if playing else .14)
+    else:
+        blur_mix=(.45 if playing else .18) if docked else (.42 if playing else .16)
     blurred=soft_blur(sharp,factor=.52,passes=2)
     q.setOpacity(blur_mix)
     q.drawPixmap(0,0,blurred)
     q.setOpacity(1.0)
-    dim=(.34 if playing else .22) if docked else (.36 if playing else .26)
-    q.fillRect(R(0,0,w,h),color("#1b1c1f",dim))
+    if light:
+        q.fillRect(R(0,0,w,h),color("#f6f8fc",.16 if playing else .08))
+    else:
+        dim=(.34 if playing else .22) if docked else (.36 if playing else .26)
+        q.fillRect(R(0,0,w,h),color("#1b1c1f",dim))
     sheen=QLinearGradient(0,0,0,h)
-    sheen.setColorAt(0.0,color("white",.08))
-    sheen.setColorAt(0.45,color("white",.02))
-    sheen.setColorAt(1.0,color("black",.12))
+    if light:
+        sheen.setColorAt(0.0,color("white",.20))
+        sheen.setColorAt(0.45,color("white",.05))
+        sheen.setColorAt(1.0,color("#0f172a",.04))
+    else:
+        sheen.setColorAt(0.0,color("white",.08))
+        sheen.setColorAt(0.45,color("white",.02))
+        sheen.setColorAt(1.0,color("black",.12))
     q.fillRect(R(0,0,w,h),sheen)
 
-    end_ratio=(.80 if playing else .85) if docked else .68
-    start_ratio=(.22 if playing else .30) if docked else .22
-    max_x=min(w*end_ratio,418.0*s)
-    start_x=min(max_x*.45,max(w*start_ratio,185.0*s))
+    if light and docked:
+        end_ratio=.58 if playing else .66
+        start_ratio=.16
+        max_x=min(w*end_ratio,320.0*s)
+        start_x=min(max_x*.42,max(w*start_ratio,128.0*s))
+    elif light:
+        max_x=min(w*.60,310.0*s)
+        start_x=min(max_x*.42,max(w*.18,128.0*s))
+    else:
+        end_ratio=(.80 if playing else .85) if docked else .68
+        start_ratio=(.22 if playing else .30) if docked else .22
+        max_x=min(w*end_ratio,418.0*s)
+        start_x=min(max_x*.45,max(w*start_ratio,185.0*s))
     q.setCompositionMode(QPainter.CompositionMode_DestinationIn)
     fx=QLinearGradient(0,0,w,0)
     fx.setColorAt(0.0,QColor(0,0,0,245))
@@ -442,40 +491,50 @@ def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False):
 # Reuse the pen for fully visible drops. Only the few near the right
 # edge need a different opacity, and both endpoints stay subpixel precise.
 _RAIN_PEN=QPen(color("#e3f6ff",.48),.68,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin)
+_RAIN_PEN_LIGHT=QPen(color("#466996",.42),.72,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin)
 
-def live(p,w,h,theme,t,power,panel=False,docked=False):
+def live(p,w,h,theme,t,power,panel=False,docked=False,light=False):
     p.save()
     if not panel:
         p.scale(h/128.0,h/128.0)
     span=177 if panel else 145
     if theme==3:
-        rain=QPen(_RAIN_PEN)
+        base_pen=_RAIN_PEN_LIGHT if light else _RAIN_PEN
+        rain=QPen(base_pen)
         ink_rain=rain.color()
-        p.setPen(_RAIN_PEN)
+        base_alpha=.42 if light else .48
+        p.setPen(base_pen)
         fading=False
     elif theme!=1:
         p.setPen(Qt.NoPen)
-        petals=(QColor("#fff6cf"),QColor(THEMES[theme][5]))
+        if light:
+            petals=(QColor("#f29bb8") if theme==0 else QColor("#e88d3c"),QColor(THEMES[theme][5]))
+        else:
+            petals=(QColor("#fff6cf"),QColor(THEMES[theme][5]))
         for c in petals:
             c.setAlphaF(.84)
-    glint=QColor("#fff3d7")
+    glint=QColor("#e09b18" if light else "#fff3d7")
     for j in range(13):
         x=(j*43.63+15*sin(t*.5+j)+12)%span
         y=(j*37+t*(11+j%5))%(145 if panel else 128)
         fade=1.0 if panel or x<=span-38 else (span-x)/38.0
         if theme==3:
             if fade!=1:
-                ink_rain.setAlphaF(.48*fade)
+                ink_rain.setAlphaF(base_alpha*fade)
                 rain.setColor(ink_rain)
                 p.setPen(rain)
                 fading=True
             elif fading:
-                p.setPen(_RAIN_PEN)
+                p.setPen(base_pen)
                 fading=False
             p.drawLine(QLineF(x,y,x-2,y+6))
         elif theme==1:
-            spot(p,x,y,4.2,"#fffab1",(.4+.36*sin(j+t*2))*fade)
-            oval(p,color("#fffed6",.76*fade),x,y,.88,.88)
+            if light:
+                spot(p,x,y,4.2,"#e09b18",(.38+.30*sin(j+t*2))*fade)
+                oval(p,color("#c87f0a",.78*fade),x,y,.92,.92)
+            else:
+                spot(p,x,y,4.2,"#fffab1",(.4+.36*sin(j+t*2))*fade)
+                oval(p,color("#fffed6",.76*fade),x,y,.88,.88)
         else:
             p.save()
             p.translate(x,y)
@@ -493,7 +552,7 @@ def live(p,w,h,theme,t,power,panel=False,docked=False):
         p.fillRect(R(x,(116 if panel else 102)+j*3,6+j%4,.74),glint)
     p.restore()
     if panel:
-        spot(p,w*.86,h*.15,h*.89,THEMES[theme][1],.06+.11*power)
+        spot(p,w*.86,h*.15,h*.89,THEMES[theme][1],(.05+.08*power) if light else (.06+.11*power))
 
 def palette(art):
     """Cluster the saturated mid-tones of a tiny thumbnail into hue bins."""
@@ -513,12 +572,17 @@ def palette(art):
         return None
     return QColor.fromHsv(max(buckets,key=buckets.get)*20,175,233).name()
 
-def tint(p,w,h,accent):
+def tint(p,w,h,accent,light=False):
     if not accent:
         return
-    p.fillRect(R(0,0,w,h),gradient(w*.28,0,w,0,color(accent,0),color(accent,.30),color(accent,.50)))
-    spot(p,w*.69,0,h*1.15,accent,.30)
-    p.fillRect(R(0,0,w,h),gradient(0,0,0,h,color("#050819",.09),color("#050819",.32)))
+    if light:
+        p.fillRect(R(0,0,w,h),gradient(w*.28,0,w,0,color(accent,0),color(accent,.12),color(accent,.20)))
+        spot(p,w*.69,0,h*1.15,accent,.14)
+        p.fillRect(R(0,0,w,h),gradient(0,0,0,h,color("#0f172a",0),color("#0f172a",.03)))
+    else:
+        p.fillRect(R(0,0,w,h),gradient(w*.28,0,w,0,color(accent,0),color(accent,.30),color(accent,.50)))
+        spot(p,w*.69,0,h*1.15,accent,.30)
+        p.fillRect(R(0,0,w,h),gradient(0,0,0,h,color("#050819",.09),color("#050819",.32)))
 
 def vinyl(p,x,y,r,angle,art,accent):
     dev=p.device()
