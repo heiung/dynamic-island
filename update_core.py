@@ -15,7 +15,7 @@ import time
 import winreg
 import zipfile
 
-VERSION = "1.4.9"
+VERSION = "1.4.10"
 APP_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{40B932F2-264F-4A30-8861-7663CE7F8D3D}_is1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
@@ -256,6 +256,120 @@ def write_native_inventory(root):
     inv.write_text("\n".join(sorted(items))+"\n", encoding="utf-8", newline="\n")
 
 
+def _safe_inventory(root):
+    inv = root/"licenses/package-files.txt"
+    if not inv.is_file():
+        return set()
+    allowed_top = {"Kenamic.ico", "README.md", "requirements.txt", "defaults.ini", "Huong-dan-su-dung.txt"}
+    try:
+        lines = inv.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    out = set()
+    for name in lines:
+        if not name:
+            continue
+        parts = name.split("/")
+        if (any(not p or p in (".", "..") or os.path.isreserved(p) or "\\" in p or ":" in p for p in parts)
+                or (len(parts) > 1 and parts[0] not in {"runtime", ".deps", "extension", "licenses"})
+                or (len(parts) == 1 and not (name.endswith(".py") or name in allowed_top))):
+            continue
+        out.add(name)
+    return out
+
+
+def trim_native_deps(deps_dir):
+    """Trim unused Qt/dev files from a pip-installed .deps folder without modifying kept binaries."""
+    deps = Path(deps_dir)
+    if not deps.is_dir():
+        return
+    keep_top_dirs = {"comtypes", "PySide6", "shiboken6", "winrt"}
+    keep_pyside_top = {
+        "__init__.py", "_config.py", "_git_pyside_version.py", "pyside6.abi3.dll",
+        "Qt6Core.dll", "Qt6Widgets.dll", "Qt6Gui.dll",
+        "QtCore.pyd", "QtGui.pyd", "QtWidgets.pyd",
+    }
+    keep_plugins = {"qwindows.dll", "qmodernwindowsstyle.dll", "qico.dll", "qjpeg.dll", "qgif.dll", "qwebp.dll"}
+    for entry in list(deps.iterdir()):
+        name = entry.name
+        if entry.is_dir():
+            if name.endswith(".dist-info") or name in keep_top_dirs:
+                continue
+            shutil.rmtree(entry, ignore_errors=True)
+        elif name != "typing_extensions.py":
+            entry.unlink(missing_ok=True)
+    pyside = deps/"PySide6"
+    if pyside.is_dir():
+        for p in list(pyside.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(pyside)
+            if len(rel.parts) == 1:
+                if rel.name not in keep_pyside_top:
+                    p.unlink(missing_ok=True)
+            elif rel.parts[0] == "plugins" and rel.name in keep_plugins:
+                continue
+            else:
+                p.unlink(missing_ok=True)
+    shiboken = deps/"shiboken6"
+    if shiboken.is_dir():
+        for entry in list(shiboken.iterdir()):
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+    comtypes = deps/"comtypes"
+    if comtypes.is_dir():
+        for p in list(comtypes.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(comtypes)
+            if (any(part in ("test", "tests", "__pycache__") for part in rel.parts)
+                    or (rel.parts[0] == "gen" and rel.name != "__init__.py")):
+                p.unlink(missing_ok=True)
+    winrt = deps/"winrt"
+    if winrt.is_dir():
+        for p in list(winrt.rglob("*")):
+            if not p.is_file():
+                continue
+            if any(part in ("test", "tests", "__pycache__") for part in p.relative_to(winrt).parts):
+                p.unlink(missing_ok=True)
+    _prune_empty(deps, (".",))
+
+
+def _prune_empty(root, subdirs=("runtime", ".deps", "extension", "licenses")):
+    base = Path(root)
+    for sub in subdirs:
+        target = base if sub == "." else base/sub
+        if not target.is_dir():
+            continue
+        for dirpath, _, _ in os.walk(target, topdown=False):
+            dp = Path(dirpath)
+            if dp == base:
+                continue
+            try:
+                if not any(dp.iterdir()):
+                    dp.rmdir()
+            except OSError:
+                pass
+
+
+def _clean_artifacts(root, keep_job=None):
+    base = Path(root)
+    for cache_dir in list(base.rglob("__pycache__")):
+        if cache_dir.is_dir():
+            shutil.rmtree(cache_dir, ignore_errors=True)
+    for entry in list(base.iterdir()):
+        if entry.is_dir() and entry.name.startswith(".update-") and entry.name != keep_job:
+            shutil.rmtree(entry, ignore_errors=True)
+    lyrics_dir = base/"lyrics"
+    if lyrics_dir.is_dir():
+        try:
+            if not any(lyrics_dir.iterdir()):
+                lyrics_dir.rmdir()
+        except OSError:
+            pass
+    _prune_empty(base)
+
+
 def sync_native_deps(root, incoming, job):
     lock = incoming/"licenses/windows.lock"
     use_lock = lock.is_file()
@@ -283,17 +397,20 @@ def sync_native_deps(root, incoming, job):
     if result.returncode:
         shutil.rmtree(new_deps, ignore_errors=True)
         raise OSError(f"pip failed to update dependencies (exit code {result.returncode})")
+    trim_native_deps(new_deps)
     return (new_deps, lock_hash)
 
 
 def replace_files(root, job, start, native=False, new_deps=None, lock_hash=None):
-    """Only replace program files. Restore previous bytes on failure, including failed boots."""
+    """Replace program files and prune obsolete ones. Restore previous bytes on failure."""
     import filecmp
     changes = []
     deps_swapped = False
     incoming = job/"incoming"
     deps_dir = root/".deps"
     prev_deps = job/"prev_deps"
+    old_inv = _safe_inventory(root)
+    new_rels = {p.relative_to(incoming).as_posix() for p in incoming.rglob("*") if p.is_file()}
     try:
         for source in incoming.rglob("*"):
             if not source.is_file():
@@ -311,6 +428,19 @@ def replace_files(root, job, start, native=False, new_deps=None, lock_hash=None)
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, backup)
             source.replace(path)
+            changes.append((path, backup))
+        obsolete = old_inv - new_rels
+        for rel in sorted(obsolete):
+            if rel in ("licenses/package-files.txt", "licenses/.deps.sha256"):
+                continue
+            if native and (rel.startswith(".deps/") or rel.startswith("runtime/")):
+                continue
+            path = root/rel
+            if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+                continue
+            backup = job/"previous"/rel
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(backup)
             changes.append((path, backup))
         if native:
             if new_deps is not None:
@@ -345,10 +475,12 @@ def replace_files(root, job, start, native=False, new_deps=None, lock_hash=None)
                 prev_deps.replace(deps_dir)
         for path, backup in reversed(changes):
             if backup:
+                path.parent.mkdir(parents=True, exist_ok=True)
                 backup.replace(path)
             else:
                 path.unlink(missing_ok=True)
         raise
+    _clean_artifacts(root, keep_job=job.name)
 
 
 def job_path(name):
@@ -400,6 +532,9 @@ def helper(pid, name):
         kernel.CloseHandle(parent)
     try:
         new_deps, lock_hash = sync_native_deps(ROOT, job/"incoming", job) if native else (None, None)
+        if native and new_deps is None and (
+                (ROOT/".deps/PySide6/opengl32sw.dll").exists() or (ROOT/".deps/bin").exists()):
+            trim_native_deps(ROOT/".deps")
         replace_files(ROOT, job, lambda: launch(job, data["version"]),
                       native=native, new_deps=new_deps, lock_hash=lock_hash)
     except Exception:

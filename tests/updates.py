@@ -63,6 +63,27 @@ def test_files(td):
         assert core.installed()
     with patch.object(core, "ROOT", custom.resolve()), patch.object(core, "install_locations", return_value={dest.resolve()}):
         assert not core.installed()
+    # Bundled obsolete-file pruning + rollback.
+    (dest/"licenses").mkdir(exist_ok=True)
+    (dest/"old_removed.py").write_bytes(b"obsolete")
+    (dest/"keep_user.txt").write_bytes(b"mine")
+    (dest/"licenses/package-files.txt").write_text("island.py\nold_removed.py\nlicenses/package-files.txt\n", encoding="utf-8")
+    pjob = td/"pjob"
+    (pjob/"incoming").mkdir(parents=True)
+    (pjob/"incoming/island.py").write_bytes(b"new2")
+    def fail_prune():
+        assert not (dest/"old_removed.py").exists() and (dest/"keep_user.txt").exists()
+        raise RuntimeError("fail prune")
+    try:
+        core.replace_files(dest, pjob, fail_prune, native=False)
+    except RuntimeError:
+        pass
+    assert (dest/"old_removed.py").read_bytes() == b"obsolete" and (dest/"island.py").read_bytes() == b"new"
+    (pjob2 := td/"pjob2"/"incoming").mkdir(parents=True)
+    (pjob2/"island.py").write_bytes(b"new2")
+    core.replace_files(dest, pjob2.parent, lambda: None, native=False)
+    assert not (dest/"old_removed.py").exists() and (dest/"keep_user.txt").read_bytes() == b"mine"
+    assert (dest/"preferences.ini").read_bytes() == b"prefs"
     # Native Python (setup.ps1) install layout: no runtime/, has .deps + package-files.txt.
     native_root = td/"native-install"
     (native_root/".deps/PySide6").mkdir(parents=True)
@@ -85,6 +106,7 @@ def test_files(td):
     nzip = io.BytesIO()
     with zipfile.ZipFile(nzip, "w") as z:
         z.writestr("Kenamic/island.py", b"new-island")
+        z.writestr("Kenamic/wincom.py", b"ok")
         z.writestr("Kenamic/update_core.py", b"new-core")
         z.writestr("Kenamic/updater.py", b"new-upd")
         z.writestr("Kenamic/extension/manifest.json", b"{}")
@@ -121,19 +143,48 @@ def test_files(td):
     assert (native_root/".deps/PySide6/QtWidgets.pyd").read_bytes() == b"qt"
     assert (native_root/"licenses/.deps.sha256").read_text(encoding="utf-8") == lock_h1
     assert (native_root/"licenses/package-files.txt").read_bytes() == old_inv
-    # Successful native replace updates source, preserves .deps + prefs, and passes uninstall.package_files().
+    # Successful native replace updates source, prunes obsolete lyrics.py (restored on rollback), preserves .deps + prefs.
+    (native_root/"lyrics.py").write_bytes(b"legacy")
+    (native_root/"keep_note.txt").write_bytes(b"user")
+    core.write_native_inventory(native_root)
+    njob_obs = td/"njob_obs"
+    core.unpack(nzip.getvalue(), njob_obs/"incoming", native=True)
+    def fail_obs():
+        assert not (native_root/"lyrics.py").exists() and (native_root/"keep_note.txt").exists()
+        raise RuntimeError("obs fail")
+    try:
+        core.replace_files(native_root, njob_obs, fail_obs, native=True)
+    except RuntimeError:
+        pass
+    assert (native_root/"lyrics.py").read_bytes() == b"legacy"
     njob2 = td/"njob2"
     core.unpack(nzip.getvalue(), njob2/"incoming", native=True)
     core.replace_files(native_root, njob2, lambda: None, native=True)
+    assert not (native_root/"lyrics.py").exists() and (native_root/"keep_note.txt").read_bytes() == b"user"
     assert (native_root/"island.py").read_bytes() == b"new-island"
     assert (native_root/".deps/PySide6/QtWidgets.pyd").read_bytes() == b"qt"
     assert (native_root/"preferences.ini").read_bytes() == b"prefs"
+    # Verify trim_native_deps drops unused Qt/bin files while keeping required runtime binaries.
+    trim_dir = td/"trim-deps"
+    for rel in ("bin/qt.exe", "PySide6/opengl32sw.dll", "PySide6/Qt6Quick.dll",
+                "PySide6/plugins/sqldrivers/qsqlite.dll", "PySide6/Qt6Core.dll",
+                "PySide6/QtWidgets.pyd", "PySide6/plugins/platforms/qwindows.dll",
+                "shiboken6/msvcp140.dll", "pyside6_essentials-6.12.1.dist-info/METADATA"):
+        fp = trim_dir/rel
+        fp.parent.mkdir(parents=True, exist_ok=True)
+        fp.write_bytes(b"x")
+    core.trim_native_deps(trim_dir)
+    for gone in ("bin", "PySide6/opengl32sw.dll", "PySide6/Qt6Quick.dll", "PySide6/plugins/sqldrivers/qsqlite.dll"):
+        assert not (trim_dir/gone).exists(), gone
+    for kept in ("PySide6/Qt6Core.dll", "PySide6/QtWidgets.pyd", "PySide6/plugins/platforms/qwindows.dll",
+                 "shiboken6/msvcp140.dll", "pyside6_essentials-6.12.1.dist-info/METADATA"):
+        assert (trim_dir/kept).is_file(), kept
     sys.path.insert(0, str(root/"distribution"))
     import uninstall
     inv_files = uninstall.package_files(native_root)
     assert "island.py" in inv_files and ".deps/PySide6/QtWidgets.pyd" in inv_files
     assert not any(n.startswith("runtime/") for n in inv_files)
-    print("Version, path validation, custom install dir, native install, rollback and upgrade OK")
+    print("Version, path validation, custom install dir, native install, prune, trim, rollback and upgrade OK")
 
 
 def test_signed(td):

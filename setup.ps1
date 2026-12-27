@@ -233,14 +233,37 @@ print("Verified signed release:", info["version"])
             Remove-Item -LiteralPath $oldRuntime -Recurse -Force
         }
 
+        $oldInvPath = Join-Path $dest 'licenses\package-files.txt'
+        $oldInv = New-Object 'System.Collections.Generic.List[string]'
+        if (Test-Path -LiteralPath $oldInvPath) {
+            Get-Content -LiteralPath $oldInvPath -Encoding UTF8 | ForEach-Object {
+                if ($_) { $oldInv.Add($_.Trim()) }
+            }
+        }
+        $newRelSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+
         Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
-            $rel = $_.FullName.Substring($stage.Length + 1)
-            $dstFile = Join-Path $dest $rel
+            $rel = ($_.FullName.Substring($stage.Length + 1)) -replace '\\', '/'
+            [void]$newRelSet.Add($rel)
+            $dstFile = Join-Path $dest ($rel -replace '/', '\')
             $dstParent = Split-Path -Parent $dstFile
             if (-not (Test-Path -LiteralPath $dstParent)) {
                 New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
             }
             Copy-Item -LiteralPath $_.FullName -Destination $dstFile -Force
+        }
+
+        $destFull = [IO.Path]::GetFullPath($dest) + [IO.Path]::DirectorySeparatorChar
+        foreach ($rel in $oldInv) {
+            if ($newRelSet.Contains($rel)) { continue }
+            if ($rel -eq 'licenses/package-files.txt' -or $rel -eq 'licenses/.deps.sha256') { continue }
+            if ($rel.StartsWith('.deps/') -or $rel.StartsWith('runtime/')) { continue }
+            if ($rel.Contains('..') -or $rel.Contains('\') -or $rel.Contains(':')) { continue }
+            $staleFile = [IO.Path]::GetFullPath((Join-Path $dest ($rel -replace '/', '\')))
+            if (-not $staleFile.StartsWith($destFull, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if (Test-Path -LiteralPath $staleFile -PathType Leaf) {
+                Remove-Item -LiteralPath $staleFile -Force
+            }
         }
 
         $prefsPath = Join-Path $dest 'preferences.ini'
@@ -286,6 +309,26 @@ print("Verified signed release:", info["version"])
             [IO.File]::WriteAllText($markerPath, $lockHash, [Text.UTF8Encoding]::new($false))
         } else {
             Write-Host 'Dependencies are already up to date.'
+        }
+
+        $trimScript = Join-Path $tempDir 'trim_clean.py'
+        @'
+import os, pathlib, sys
+dest = pathlib.Path(os.environ["KENAMIC_DEST"])
+sys.path.insert(0, str(dest))
+import update_core
+update_core.trim_native_deps(dest / ".deps")
+update_core._clean_artifacts(dest)
+'@ | Set-Content -LiteralPath $trimScript -Encoding Ascii
+        $prevDestTrim = $env:KENAMIC_DEST
+        try {
+            $env:KENAMIC_DEST = $dest
+            & $python -B $trimScript
+            if ($LASTEXITCODE -ne 0) {
+                throw 'Failed to trim unused dependencies and clean stale artifacts.'
+            }
+        } finally {
+            $env:KENAMIC_DEST = $prevDestTrim
         }
 
         $inventoryPath = Join-Path $dest 'licenses\package-files.txt'

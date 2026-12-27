@@ -31,7 +31,13 @@ if len(sys.argv)==1:
         assert (prefix/"extension/manifest.json").exists()
         shutil.copyfile(__file__,prefix/"verify.py")
         subprocess.run([prefix/"runtime/pythonw.exe","-B",prefix/"verify.py","--installed"],cwd=prefix,check=True,timeout=45)
+        (prefix/"old_module.py").write_bytes(b"obsolete")
+        (prefix/"keep_me.txt").write_bytes(b"user-data")
+        inv_path=prefix/"licenses/package-files.txt"
+        inv_path.write_text(inv_path.read_text(encoding="utf8")+"old_module.py\n",encoding="utf8")
         install(prefix,folders,False,False,False,offline=True)
+        assert not (prefix/"old_module.py").exists(), "Obsolete program file was not removed on reinstall"
+        assert (prefix/"keep_me.txt").read_bytes()==b"user-data", "Personal file was removed on reinstall"
         assert not (folders["Startup"]/"Kenamic.lnk").exists()
         prefs=QSettings(str(prefix/"preferences.ini"),QSettings.IniFormat)
         assert not prefs.value("history",True,type=bool)

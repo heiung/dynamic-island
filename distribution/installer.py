@@ -14,12 +14,40 @@ def install(dest,folders,history,startup,desktop,offline=False):
     if dest.exists() and not (dest/"island.py").is_file() and any(dest.iterdir()):
         raise OSError("Thư mục đích đang chứa dữ liệu khác. Hãy kiểm tra "+str(dest))
     dest.mkdir(parents=True,exist_ok=True)
-    for name in package_files(SRC):
+    old_files=set()
+    if (dest/"licenses/package-files.txt").is_file():
+        try:
+            old_files=set(package_files(dest))
+        except (OSError,ValueError):
+            old_files=set()
+    new_files=set(package_files(SRC))
+    for name in new_files:
         target=dest/name
         if target.resolve()!=target or target.is_symlink() or target.is_dir():
             raise OSError("Đường dẫn cài đặt không hợp lệ: "+str(target))
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(SRC/name,target)
+    for rel in sorted(old_files-new_files):
+        if rel in ("licenses/package-files.txt","licenses/.deps.sha256"):
+            continue
+        stale=dest/rel
+        if stale.is_file() and not stale.is_symlink() and stale.resolve().is_relative_to(dest.resolve()):
+            stale.unlink(missing_ok=True)
+    cache=dest/"__pycache__"
+    if cache.is_dir():
+        shutil.rmtree(cache,ignore_errors=True)
+    for entry in list(dest.iterdir()):
+        if entry.is_dir() and entry.name.startswith(".update-"):
+            shutil.rmtree(entry,ignore_errors=True)
+    lyrics_dir=dest/"lyrics"
+    if lyrics_dir.is_dir() and not any(lyrics_dir.iterdir()):
+        lyrics_dir.rmdir()
+    for sub in ("runtime",".deps","extension","licenses"):
+        sub_dir=dest/sub
+        if sub_dir.is_dir():
+            for dp in sorted((p for p in sub_dir.rglob("*") if p.is_dir()),key=lambda p:len(p.parts),reverse=True):
+                if not any(dp.iterdir()):
+                    dp.rmdir()
     config=dest/"preferences.ini"
     if not config.exists():
         shutil.copyfile(dest/"defaults.ini",config)
