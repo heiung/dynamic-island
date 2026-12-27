@@ -70,7 +70,7 @@ for path in DEPS.rglob("*"):
     copy(path,app/".deps"/rel)
 
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
-             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","wincom.py","windows_http.py","requirements.txt"):
+             "hardware.py","hub.py","panel_ui.py","air.py","wincom.py","windows_http.py","requirements.txt"):
     copy(ROOT/name,app/name)
 iqair_key=os.environ.get("IQAIR_API_KEY","").strip()
 if not iqair_key and (ROOT/".iqair_key").is_file():

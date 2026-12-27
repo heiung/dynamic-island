@@ -3,11 +3,12 @@ from datetime import date
 from time import monotonic
 import math
 from PySide6.QtCore import Qt,QPoint,QRect,QTimer
-from PySide6.QtGui import QColor,QPen,QPixmap
+from PySide6.QtGui import QColor,QPen,QPixmap,QCursor,QLinearGradient
 from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QHBoxLayout,QVBoxLayout,
     QLabel,QPushButton,QSlider,QWidget,QScrollArea)
 import wincom
-from scenes import R,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
+from scenes import R,P,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
+from desktop import on_top
 from panel_ui import WHITE,SOFT,ACCENTS,painter,box,glyph,hover,init,Action,theme_of
 
 def sessions():
@@ -368,3 +369,383 @@ def restore(bar):
     pos=screen.geometry().topLeft()+bar.settings.value("offset",QPoint(14,14),type=QPoint)
     bar.move(limit(pos,bar.size(),screen))
     return screen
+
+
+class ContextMenu(QWidget):
+    WIDTH = 296
+
+    def __init__(self, bar):
+        super().__init__(None, Qt.Popup | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint)
+        self.bar = bar
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.cached = None
+        self.season = None
+        self.hit = {}
+        self.layout_info = {}
+        self.hover = ""
+        self.pressed = ""
+        self.tick_timer = QTimer(self)
+        self.tick_timer.setInterval(1000)
+        self.tick_timer.timeout.connect(self.update)
+        self._build_layout()
+        self.setFixedSize(self.WIDTH, self.layout_info["height"])
+
+    def _build_layout(self):
+        hit = {}
+        divs = []
+        y = 10
+        hub_rect = R(10, y, 276, 38)
+        hit["hub"] = hub_rect
+        y += 38
+        y += 5
+        divs.append(y)
+        y += 6
+        theme_header_y = y
+        y += 22
+        swatch_y = y
+        swatches = []
+        for i in range(4):
+            cx = 28 + i * 30
+            cy = swatch_y + 17
+            r = R(cx - 14, swatch_y + 3, 28, 28)
+            swatches.append((i, cx, cy, r))
+            hit[f"theme_{i}"] = r
+        auto_pill = R(142, swatch_y + 3, 136, 28)
+        hit["theme_auto"] = auto_pill
+        y += 38
+        auto_color_rect = R(10, y, 276, 36)
+        hit["auto_color"] = auto_color_rect
+        y += 36
+        y += 5
+        divs.append(y)
+        y += 6
+        sleep_y = y
+        secs = self.bar.sleep.remaining()
+        sleep_pills = []
+        sleep_cancel = None
+        if secs > 0:
+            sleep_cancel = R(152, sleep_y + 6, 126, 26)
+            hit["sleep_cancel"] = sleep_cancel
+        else:
+            for idx, mins in enumerate((15, 30, 60)):
+                r = R(140 + idx * 48, sleep_y + 6, 42, 26)
+                sleep_pills.append((mins, r))
+                hit[f"sleep_{mins}"] = r
+        y += 38
+        dock_rect = None
+        if self.bar.floating:
+            y += 5
+            divs.append(y)
+            y += 6
+            dock_rect = R(10, y, 276, 36)
+            hit["dock"] = dock_rect
+            y += 36
+        y += 5
+        divs.append(y)
+        y += 6
+        toggles = []
+        for key, icon_id, text in (
+            ("captions", 0xe7f0, "Lời & phụ đề"),
+            ("location", 0xe707, "Định vị thời tiết"),
+            ("reduce", 0xec48, "Giảm chuyển động"),
+            ("autorun", 0xe7e8, "Mở cùng Windows"),
+        ):
+            r = R(10, y, 276, 36)
+            toggles.append((key, icon_id, text, r))
+            hit[key] = r
+            y += 36
+        y += 6
+        divs.append(y)
+        y += 6
+        quit_rect = R(10, y, 276, 36)
+        hit["quit"] = quit_rect
+        y += 36
+        height = y + 11
+        self.hit = hit
+        self.layout_info = {
+            "height": height,
+            "divs": divs,
+            "hub": hub_rect,
+            "theme_header_y": theme_header_y,
+            "swatches": swatches,
+            "auto_pill": auto_pill,
+            "auto_color": auto_color_rect,
+            "sleep_y": sleep_y,
+            "sleep_secs": secs,
+            "sleep_pills": sleep_pills,
+            "sleep_cancel": sleep_cancel,
+            "dock": dock_rect,
+            "toggles": toggles,
+            "quit": quit_rect,
+        }
+
+    def resize_for_state(self):
+        self._build_layout()
+        self.setFixedSize(self.WIDTH, self.layout_info["height"])
+
+    def refresh_theme(self):
+        self.season = None
+        self.update()
+
+    def popup(self, from_tray=False):
+        b = self.bar
+        self.setAccessibleName(f"{b.brand} · Menu nhanh")
+        self.resize_for_state()
+        self.hover = ""
+        self.pressed = ""
+        if from_tray:
+            pt = QCursor.pos()
+            screen = QApplication.screenAt(pt) or QApplication.primaryScreen()
+            area = screen.availableGeometry()
+            x = pt.x() - self.width() + 20
+            y = area.bottom() - self.height() - 8
+            x = max(area.left() + 6, min(x, area.right() - self.width() - 5))
+            y = max(area.top() + 6, min(y, area.bottom() - self.height() - 5))
+            self.move(QPoint(x, y))
+        else:
+            self.move(anchor(self, b))
+        self.show()
+        on_top(self)
+        self.setFocus()
+        self.tick_timer.start()
+
+    def _toggle_state(self, key):
+        b = self.bar
+        if key == "auto_color":
+            return bool(b.auto_color)
+        if key == "captions":
+            return bool(b.captions)
+        if key == "location":
+            return b.hub.air.consent == "allow"
+        if key == "reduce":
+            return bool(b.reduce)
+        if key == "autorun":
+            return bool(b.is_autorun())
+        return False
+
+    def _draw_switch(self, p, x, cy, on):
+        box(p, R(x, cy - 9, 34, 18), 9, "#38cc8d" if on else "#535a6b")
+        knob_x = x + 18 if on else x + 2
+        box(p, R(knob_x, cy - 7, 14, 14), 7, WHITE)
+
+    def paintEvent(self, event):
+        self._build_layout()
+        info = self.layout_info
+        b = self.bar
+        theme = b.theme
+        accent = ACCENTS[theme]
+        w, h = self.width(), self.height()
+        p = painter(self)
+        edge = rounded(R(0.5, 0.5, w - 1, h - 1), 12)
+        p.setClipPath(edge)
+        p.fillRect(self.rect(), color("#1c1e22", 0.96))
+        dpr = self.devicePixelRatioF()
+        if self.season != (theme, dpr):
+            self.cached = QPixmap(round(w * dpr), round(78 * dpr))
+            self.cached.setDevicePixelRatio(dpr)
+            self.cached.fill(Qt.transparent)
+            q = painter(self.cached)
+            dissolved_panorama(q, w, 78, theme, dpr, base_alpha=0.38, scale_h=105, fade_bottom=True)
+            q.end()
+            self.season = (theme, dpr)
+        p.drawPixmap(0, 0, self.cached)
+        p.fillRect(self.rect(), gradient(0, 0, 0, h, color("white", 0.03), color("white", 0.0), color("black", 0.14)))
+
+        for dy in info["divs"]:
+            p.fillRect(R(18, dy, 260, 1), color(WHITE, 0.085))
+
+        # 1. Mở Tiện ích
+        hub_r = info["hub"]
+        if self.hover == "hub":
+            box(p, hub_r, 9, color(WHITE, 0.10 if self.pressed == "hub" else 0.065))
+        glyph(p, 0xe8a9, 29, hub_r.center().y(), 15.5, accent)
+        label(p, R(46, hub_r.top(), 148, hub_r.height()), "Mở Tiện ích", 13.5, 600, WHITE)
+        p.setFont(font(12, 450))
+        p.setPen(QColor(SOFT))
+        p.drawText(R(188, hub_r.top(), 73, hub_r.height()), Qt.AlignVCenter | Qt.AlignRight, "5 thẻ")
+        glyph(p, 0xe76c, 273, hub_r.center().y(), 10.5, SOFT)
+
+        # 2. Nền Hà Nội · <Mùa>
+        season_short, landmark = THEMES[theme][0].split(" · ")
+        thy = info["theme_header_y"]
+        label(p, R(18, thy, 142, 18), f"NỀN HÀ NỘI · {season_short.upper()}", 10.5, 650, SOFT)
+        p.setFont(font(10.5, 500))
+        p.setPen(color(SOFT, 0.72))
+        p.drawText(R(160, thy, 118, 18), Qt.AlignVCenter | Qt.AlignRight, landmark)
+
+        for i, cx, cy, _ in info["swatches"]:
+            key = f"theme_{i}"
+            g = QLinearGradient(cx - 7, cy - 7, cx + 7, cy + 7)
+            g.setColorAt(0, QColor(THEMES[i][1]))
+            g.setColorAt(1, QColor(THEMES[i][3]))
+            p.setPen(Qt.NoPen)
+            p.setBrush(g)
+            p.drawEllipse(P(cx, cy), 9.5, 9.5)
+            if not b.seasonal and b.theme == i:
+                p.setPen(QPen(color(WHITE, 0.98), 1.6))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(P(cx, cy), 12.5, 12.5)
+            elif self.hover == key:
+                p.setPen(QPen(color(WHITE, 0.65), 1.25))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(P(cx, cy), 12.5, 12.5)
+            elif b.seasonal and b.theme == i:
+                p.setPen(QPen(color(WHITE, 0.42), 1.2))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(P(cx, cy), 12.5, 12.5)
+
+        ap = info["auto_pill"]
+        if b.seasonal:
+            fill = color(accent, 0.24 if self.pressed == "theme_auto" else (0.22 if self.hover == "theme_auto" else 0.18))
+            box(p, ap, 14, fill, color(accent, 0.55))
+            label(p, ap, "Tự động theo mùa", 11.5, 600, accent, True)
+        else:
+            fill = color(WHITE, 0.13 if self.pressed == "theme_auto" else (0.10 if self.hover == "theme_auto" else 0.055))
+            box(p, ap, 14, fill, color(WHITE, 0.10))
+            label(p, ap, "Tự động theo mùa", 11.5, 500, color(WHITE, 0.86), True)
+
+        ac_r = info["auto_color"]
+        if self.hover == "auto_color":
+            box(p, ac_r, 9, color(WHITE, 0.09 if self.pressed == "auto_color" else 0.055))
+        glyph(p, 0xe790, 29, ac_r.center().y(), 15, accent if b.auto_color else SOFT)
+        label(p, R(46, ac_r.top(), 190, ac_r.height()), "Hòa màu ảnh bìa", 13, 500, WHITE)
+        self._draw_switch(p, 244, ac_r.center().y(), bool(b.auto_color))
+
+        # 3. Hẹn dừng
+        sy = info["sleep_y"]
+        secs = info["sleep_secs"]
+        glyph(p, 0xe916, 29, sy + 19, 15.5, "#ffcc92" if secs > 0 else SOFT)
+        label(p, R(46, sy, 90, 38), "Hẹn dừng", 13, 550, WHITE)
+        if secs > 0:
+            cr = info["sleep_cancel"]
+            fill = color("#ffac87", 0.28 if self.pressed == "sleep_cancel" else (0.24 if self.hover == "sleep_cancel" else 0.18))
+            box(p, cr, 13, fill, color("#ffac87", 0.50))
+            label(p, cr, f"Hủy · {secs // 60}:{secs % 60:02d}", 12, 600, "#ffba96", True)
+        else:
+            for mins, pr in info["sleep_pills"]:
+                pk = f"sleep_{mins}"
+                fill = color(WHITE, 0.18 if self.pressed == pk else (0.14 if self.hover == pk else 0.075))
+                box(p, pr, 13, fill, color(WHITE, 0.10))
+                label(p, pr, f"{mins}p", 11.5, 550, WHITE, True)
+
+        # 4. Về góc trái Taskbar (contextual when floating)
+        dock_r = info["dock"]
+        if dock_r is not None:
+            fill = color(accent, 0.24 if self.pressed == "dock" else (0.18 if self.hover == "dock" else 0.12))
+            box(p, dock_r, 9, fill, color(accent, 0.36))
+            glyph(p, 0xe90c, 29, dock_r.center().y(), 15, accent)
+            label(p, R(46, dock_r.top(), 220, dock_r.height()), "Về góc trái Taskbar", 13, 600, accent)
+
+        # 5. Quick toggles
+        for key, icon_id, text, tr in info["toggles"]:
+            on = self._toggle_state(key)
+            if self.hover == key:
+                box(p, tr, 9, color(WHITE, 0.09 if self.pressed == key else 0.055))
+            glyph(p, icon_id, 29, tr.center().y(), 15, "#88bbff" if on else SOFT)
+            label(p, R(46, tr.top(), 190, tr.height()), text, 13, 500, WHITE)
+            self._draw_switch(p, 244, tr.center().y(), on)
+
+        # 6. Exit
+        qr = info["quit"]
+        if self.hover == "quit":
+            box(p, qr, 9, color("#ff6b6b", 0.22 if self.pressed == "quit" else 0.14))
+        glyph(p, 0xe711, 29, qr.center().y(), 13, "#ff8c88")
+        label(p, R(46, qr.top(), 220, qr.height()), f"Thoát {b.brand}", 13, 550, "#ff8c88")
+
+        p.setClipping(False)
+        p.setPen(QPen(color(WHITE, 0.13), 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(edge)
+        p.end()
+
+    def item(self, pt):
+        return next((k for k, v in self.hit.items() if v.contains(pt)), "")
+
+    def trigger(self, key):
+        b = self.bar
+        if key == "hub":
+            self.close()
+            QTimer.singleShot(0, lambda: b.hub.show(0))
+        elif key == "theme_auto":
+            b.choose(-1)
+            self.update()
+        elif key.startswith("theme_"):
+            b.choose(int(key.split("_")[1]))
+            self.update()
+        elif key == "auto_color":
+            b.set_color(not b.auto_color)
+            self.update()
+        elif key.startswith("sleep_"):
+            arg = key.split("_")[1]
+            b.sleep.start(0 if arg == "cancel" else int(arg))
+            self.update()
+        elif key == "dock":
+            self.close()
+            b.reset_position()
+        elif key == "captions":
+            b.set_captions(not b.captions)
+            self.update()
+        elif key == "location":
+            if b.hub.air.consent == "allow":
+                b.hub.air.deny_consent()
+            else:
+                b.hub.air.grant_consent()
+            self.update()
+        elif key == "reduce":
+            b.set_reduce(not b.reduce)
+            self.update()
+        elif key == "autorun":
+            b.set_autorun(not b.is_autorun())
+            self.update()
+        elif key == "quit":
+            self.close()
+            QApplication.quit()
+
+    def mouseMoveEvent(self, e):
+        k = self.item(e.position())
+        if k != self.hover:
+            self.hover = k
+            self.setCursor(Qt.PointingHandCursor if k else Qt.ArrowCursor)
+            self.update()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.pressed = self.item(e.position())
+            self.update()
+            return
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            k = self.item(e.position())
+            prev = self.pressed
+            self.pressed = ""
+            if k and k == prev:
+                self.trigger(k)
+            else:
+                self.update()
+            return
+        super().mouseReleaseEvent(e)
+
+    def leaveEvent(self, e):
+        if self.hover or self.pressed:
+            self.hover = ""
+            self.pressed = ""
+            self.update()
+        super().leaveEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.close()
+            return
+        super().keyPressEvent(e)
+
+    def hideEvent(self, e):
+        self.tick_timer.stop()
+        self.cached = None
+        self.season = None
+        self.hover = ""
+        self.pressed = ""
+        super().hideEvent(e)

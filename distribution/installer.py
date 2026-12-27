@@ -20,7 +20,6 @@ def install(dest,folders,history,startup,desktop,offline=False):
             raise OSError("Đường dẫn cài đặt không hợp lệ: "+str(target))
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(SRC/name,target)
-    (dest/"lyrics").mkdir(exist_ok=True)
     config=dest/"preferences.ini"
     if not config.exists():
         shutil.copyfile(dest/"defaults.ini",config)

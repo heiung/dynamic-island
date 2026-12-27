@@ -17,11 +17,13 @@ PHỤ ĐỀ TRÊN TRÌNH DUYỆT (TÙY CHỌN)
   Có thể sao chép đường dẫn này vào thanh địa chỉ File Explorer.
 • Tải lại các trang đang mở. Bật CC trên YouTube hoặc mở Lời bài hát trên Spotify.
   Nếu thiếu dòng đang phát, Kenamic hiển thị tên bài do Windows cung cấp.
-• Tệp LRC, SRT và WebVTT cá nhân có thể thả trực tiếp lên Island.
+  Có thể bật/tắt nhanh mục “Lời & phụ đề” trong menu chuột phải.
 
 SỬ DỤNG
-• Rê chuột để mở bảng nhạc. Nhấn nút chuột giữa để mở Tiện ích.
-• Chuột phải để chọn mùa, bộ trộn âm thanh, lời, hẹn giờ, vị trí hoặc thoát.
+• Rê chuột hoặc nhấp vào viên thuốc để mở bảng nhạc. Nhấn chuột giữa để mở Tiện ích.
+• Chuột phải để mở menu nhanh: Tiện ích, đổi mùa, hòa màu ảnh bìa, hẹn dừng,
+  bật/tắt phụ đề, định vị thời tiết, giảm chuyển động, mở cùng Windows,
+  đưa về góc trái Taskbar (khi đang nổi) hoặc thoát.
 • Xem hướng dẫn đầy đủ trong Kenamic\README.md.
 • Mở thẻ Cập nhật để kiểm tra và cài phiên bản mới từ GitHub.
 • Lịch sử Clipboard là tùy chọn, mặc định tắt khi cài mới.
@@ -35,5 +37,5 @@ GỠ CÀI ĐẶT
 1. Nhấp chuột phải vào Island và chọn Thoát Kenamic.
 2. Mở Start, tìm “Gỡ cài đặt Kenamic” rồi xác nhận. Bạn cũng có thể mở lối tắt
    cùng tên trong %LOCALAPPDATA%\Programs\Kenamic.
-3. Gỡ tiện ích ở chrome://extensions nếu đã bật. Cài đặt, khóa riêng và lời bài
-   hát được giữ lại. Sao lưu dữ liệu trước khi tự xóa thư mục còn lại.
+3. Gỡ tiện ích ở chrome://extensions nếu đã bật. Cài đặt và dữ liệu riêng
+   (nếu có) được giữ lại. Sao lưu dữ liệu trước khi tự xóa thư mục còn lại.

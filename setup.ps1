@@ -243,7 +243,6 @@ print("Verified signed release:", info["version"])
             Copy-Item -LiteralPath $_.FullName -Destination $dstFile -Force
         }
 
-        New-Item -ItemType Directory -Path (Join-Path $dest 'lyrics') -Force | Out-Null
         $prefsPath = Join-Path $dest 'preferences.ini'
         if (-not (Test-Path -LiteralPath $prefsPath)) {
             Copy-Item -LiteralPath (Join-Path $dest 'defaults.ini') -Destination $prefsPath -Force

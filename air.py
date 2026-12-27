@@ -573,7 +573,7 @@ class AirPage(Page):
     def __init__(self, panel):
         super().__init__(panel, 1)
         self.service = panel.hub.air
-        self.action_btn = Action(self, (83, 224, 200, 42), "Mở Cài đặt Vị trí", self._action_clicked, 0xe81d, "primary")
+        self.action_btn = Action(self, (83, 224, 200, 42), "Mở Cài đặt Vị trí", self._action_clicked, 0xe707, "primary")
         self.action_btn.hide()
         self.refresh()
 
@@ -602,7 +602,7 @@ class AirPage(Page):
             self.action_btn.setAccessibleName("Mở Cài đặt Vị trí")
             self.action_btn.show()
         elif st == "denied_app":
-            self.action_btn.icon_id = 0xe81d
+            self.action_btn.icon_id = 0xe707
             self.action_btn.setText("Bật định vị GPS")
             self.action_btn.setAccessibleName("Bật định vị GPS")
             self.action_btn.show()
@@ -712,8 +712,8 @@ class AirPage(Page):
 
         # Sleek single-line GPS status bar (290..337, h = 47 — NO Refresh button, NO region picker)
         box(p, R(0, 290, 366, 47), 11, color(WHITE, 0.050), color(WHITE, 0.06))
-        glyph(p, 0xe81d, 22, 313.5, 14.5, "#81e5dd")
-        label(p, R(38, 290, 146, 47), f"GPS · {r.city}", 12.5, 600, WHITE)
+        glyph(p, 0xe707, 22, 313.5, 14.5, "#81e5dd")
+        label(p, R(38, 290, 146, 47), r.city, 12.5, 600, WHITE)
         nxt = next_scan_time().strftime("%H:%M")
         right_txt = f"{r.updated_at} · Kế tiếp {nxt} · IQAir"
         p.setFont(font(11.5, 450))
@@ -726,7 +726,7 @@ class AirPage(Page):
         accent = ACCENTS[theme_of(self)]
         if st == "denied_os":
             spot(p, 183, 120, 92, "#ffac87", 0.14)
-            glyph(p, 0xe81d, 183, 108, 30, "#ffac87")
+            glyph(p, 0xe707, 183, 108, 30, "#ffac87")
             label(p, R(24, 144, 318, 28), "Quyền Vị trí Windows đang tắt", 16, 650, WHITE, True)
             p.setFont(font(12.5, 450))
             p.setPen(color(SOFT, 0.92))
@@ -734,7 +734,7 @@ class AirPage(Page):
                        "Hãy bật quyền Vị trí (Location) cho ứng dụng để Kenamic tự lấy thời tiết & AQI.")
         elif st == "denied_app":
             spot(p, 183, 120, 92, accent, 0.12)
-            glyph(p, 0xe81d, 183, 108, 30, SOFT)
+            glyph(p, 0xe707, 183, 108, 30, SOFT)
             label(p, R(24, 144, 318, 28), "Đã tắt định vị GPS", 16, 650, WHITE, True)
             p.setFont(font(12.5, 450))
             p.setPen(color(SOFT, 0.92))
@@ -742,7 +742,7 @@ class AirPage(Page):
                        "Kenamic không truy cập tọa độ của bạn. Bạn có thể bật lại bất cứ lúc nào.")
         elif st == "consent":
             spot(p, 183, 120, 92, "#81e5dd", 0.14)
-            glyph(p, 0xe81d, 183, 108, 30, "#81e5dd")
+            glyph(p, 0xe707, 183, 108, 30, "#81e5dd")
             label(p, R(24, 144, 318, 28), "Cần quyền truy cập định vị", 16, 650, WHITE, True)
             p.setFont(font(12.5, 450))
             p.setPen(color(SOFT, 0.92))
@@ -750,7 +750,7 @@ class AirPage(Page):
                        "Cho phép GPS để tự động cập nhật thời tiết & chất lượng không khí mỗi giờ lúc xx:05.")
         elif st == "loading":
             spot(p, 183, 148, 92, "#81e5dd", 0.14)
-            glyph(p, 0xe81d, 183, 134, 30, "#81e5dd")
+            glyph(p, 0xe707, 183, 134, 30, "#81e5dd")
             label(p, R(24, 172, 318, 28), "Đang lấy dữ liệu GPS & IQAir…", 15.5, 650, WHITE, True)
             label(p, R(24, 200, 318, 22), "Tự động cập nhật mỗi giờ lúc xx:05", 12.5, 450, SOFT, True)
         else:
@@ -838,7 +838,7 @@ class LocationConsentOverlay(QWidget):
         p.drawRoundedRect(card, 14, 14)
 
         box(p, R(42, 164, 38, 38), 12, color("#81e5dd", 0.14))
-        glyph(p, 0xe81d, 61, 183, 18, "#81e5dd")
+        glyph(p, 0xe707, 61, 183, 18, "#81e5dd")
         label(p, R(90, 163, 266, 22), "Cho phép truy cập định vị?", 15.5, 650, WHITE)
         label(p, R(90, 185, 266, 17), "Tự động lấy thời tiết & AQI theo GPS", 11.5, 450, SOFT)
 

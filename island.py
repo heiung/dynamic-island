@@ -1,9 +1,6 @@
 import os
-import json
-from urllib.parse import quote
 from dataclasses import replace
 from datetime import date
-from collections import deque
 from hashlib import sha256
 import sys
 from pathlib import Path
@@ -29,15 +26,14 @@ if __name__=="__main__":
     logging.getLogger("startup").setLevel(logging.INFO)
     logging.getLogger("startup").info("Loading Kenamic")
 
-from PySide6.QtWidgets import QApplication,QWidget,QMenu,QSystemTrayIcon,QFileDialog,QMessageBox,QInputDialog
-from PySide6.QtCore import Qt,QTimer,QSettings,QUrl,QPoint
-from PySide6.QtGui import QIcon,QCursor,QDesktopServices,QImageReader,QImage,QPixmapCache
+from PySide6.QtWidgets import QApplication,QWidget,QSystemTrayIcon
+from PySide6.QtCore import Qt,QTimer,QSettings,QPoint
+from PySide6.QtGui import QIcon,QCursor,QImageReader,QImage,QPixmapCache
 from scenes import *
 from controls import player
 from media import Media, Track, Sound, matching
 from desktop import Dock,fullscreen,on_top,above_tray,animations
-from lyrics import Lyrics,FORMATS
-from extras import Mixer,SleepTimer,anchor,pin,restore,limit
+from extras import Mixer,SleepTimer,ContextMenu,anchor,pin,restore,limit
 from hub import Hub
 from air import draw_weather_icon, aqi_meta
 import wincom
@@ -226,10 +222,6 @@ class Card(Surface):
             self.bar.choose(int(k))
         elif k=="air":
             self.bar.hub.show(1)
-        elif k=="heart":
-            self.bar.toggle_favorite()
-        elif k=="search":
-            self.bar.search(self.bar.entry())
         elif k in ("prev","next") and not getattr(self.bar.track,k):
             tr=self.bar.track
             self.bar.send("seek",max(0,min(tr.duration,tr.elapsed()+(-10 if k=="prev" else 10))))
@@ -246,7 +238,6 @@ class Island(Surface):
         self.settings=QSettings(str(ROOT/"preferences.ini"),QSettings.IniFormat)
         self.brand=clean_name(self.settings.value("name",APP_NAME,type=str))
         self.setAccessibleName(f"{self.brand} · Nhạc trên thanh tác vụ")
-        self.favorites=json.loads(self.settings.value("favorites","[]"))
         self.theme=self.settings.value("theme",0,type=int)%4
         self.seasonal=self.settings.value("seasonal",True,type=bool)
         if self.seasonal:
@@ -265,14 +256,10 @@ class Island(Surface):
         self.layout_watch.timeout.connect(self.check_layout)
         self._z_check=0
         self.mixer=None
+        self.context_menu=None
         self.sleep=SleepTimer(self)
-        self.lyrics=Lyrics(ROOT/"lyrics")
-        self.lyric_key=None
-        self.queued_file=None
-        self.highlight=None
-        self.delay=0
-        self.buffer=deque(maxlen=600)
-        self.setAcceptDrops(True)
+        self._track_key=None
+        self.captions=self.settings.value("captions",True,type=bool)
         self.reduce=self.settings.value("reduce",False,type=bool) or not animations()
         self.phase=self.power=self.leave_at=self.enter_at=self.notice_end=0
         self.info=self.line=self.old=""
@@ -298,7 +285,7 @@ class Island(Surface):
     def start(self):
         self.tray=QSystemTrayIcon(QIcon(str(icon_file())),self)
         self.tray.setToolTip(f"{self.brand} · Nhấp để mở Tiện ích")
-        self.tray.activated.connect(lambda reason: self.menu() if reason==QSystemTrayIcon.Context
+        self.tray.activated.connect(lambda reason: self.menu(True) if reason==QSystemTrayIcon.Context
                                    else self.hub.show() if reason==QSystemTrayIcon.Trigger else None)
         self.tray.show()
         self.media.start()
@@ -427,6 +414,8 @@ class Island(Surface):
             self.hub.panel.refresh_theme()
         if self.mixer:
             self.mixer.refresh_theme()
+        if self.context_menu and self.context_menu.isVisible():
+            self.context_menu.refresh_theme()
 
     def set_brand(self,value):
         name=clean_name(value)
@@ -447,29 +436,10 @@ class Island(Surface):
             self.hub.panel.refresh_brand()
         if self.mixer:
             self.mixer.refresh_brand()
+        if self.context_menu and self.context_menu.isVisible():
+            self.context_menu.update()
         self.card.update()
         self.frame()
-
-    def entry(self):
-        spotify="spotify" in (self.source()+self.track.source).lower()
-        return [self.track.title,self.track.artist,spotify]
-
-    def is_favorite(self):
-        return any(row[:2]==[self.track.title,self.track.artist] for row in self.favorites)
-
-    def toggle_favorite(self):
-        item=self.entry()
-        if self.is_favorite():
-            self.favorites=[row for row in self.favorites if row[:2]!=item[:2]]
-        else:
-            self.favorites.insert(0,item)
-        self.settings.setValue("favorites",json.dumps(self.favorites,ensure_ascii=False))
-        self.settings.sync()
-        self.card.update()
-
-    def search(self,item):
-        home="https://open.spotify.com/search/" if item[2] else "https://www.youtube.com/results?search_query="
-        QDesktopServices.openUrl(QUrl(home+quote(" ".join(item[:2]).strip(),safe="")))
 
     def send(self,action,value=None):
         name={"toggle":"toggle_play_pause","prev":"skip_previous","next":"skip_next"}.get(action,action)
@@ -482,13 +452,9 @@ class Island(Surface):
 
     def receive(self,track):
         key=(track.title,track.artist)
-        if self.lyric_key!=key:
-            self.lyric_key=key
-            self.buffer.clear()
+        if self._track_key!=key:
+            self._track_key=key
             self.angle=0
-            self.lyrics.reset()
-            self.delay=self.settings.value(self.song_setting("delay"),0,type=int)
-            self.reload_lyrics()
         if self.track.title!=track.title:
             self.card.title_start=now()
             self.card.drag=None
@@ -520,22 +486,12 @@ class Island(Surface):
         return "Spotify" if "spotify" in self.track.source.lower() else "Đang phát trên Windows"
 
     def text(self):
-        self.highlight=None
         if now()<self.notice_end:
             return self.info
-        if self.lyrics.path:
-            line,self.highlight=self.lyrics.at(self.track.elapsed()-self.delay/1000)
-            return line or self.track.title or self.brand
-        stamp,title,line,site,artist=self.media.caption
-        if title and self.track.title and matching(title,self.track.title):
-            if not self.buffer or stamp>self.buffer[-1][0]:
-                self.buffer.append((stamp,line))
-            target=now()-max(0,self.delay)/1000
-            for ts,caption in reversed(self.buffer):
-                if ts<=target:
-                    if caption and target-ts<4:
-                        return caption
-                    break
+        if self.captions:
+            stamp,title,line,site,artist=self.media.caption
+            if line and title and self.track.title and now()-stamp<4 and matching(title,self.track.title):
+                return line
         return self.track.title or self.brand
 
     def frame(self):
@@ -556,7 +512,7 @@ class Island(Surface):
         hovering=self.underMouse()
         if (not hovering and not card_visible and not self.track.title and not self.track.playing
                 and not self.hub.event and not self.reduce and self.line==self.brand
-                and t>=self.notice_end and t-self.changed>=.3 and not self.lyrics.path
+                and t>=self.notice_end and t-self.changed>=.3
                 and not self.press and card.drag is None):
             # No card to position, track to sample or pending transition. The
             # widget still receives mouse enter events at its normal cadence.
@@ -628,7 +584,7 @@ class Island(Surface):
         w,h=self.width(),self.height()
         if (not self.docked or w<180 or h>58 or self.track.title or self.track.playing or self.hub.event
                 or self.underMouse() or self.hub.focus.active() or now()<self.notice_end
-                or now()-self.changed<.25 or self.line!=self.brand or self.highlight is not None):
+                or now()-self.changed<.25 or self.line!=self.brand):
             return False
         reading=self.hub.air.reading
         dpr=self.devicePixelRatioF()
@@ -802,10 +758,7 @@ class Island(Surface):
                     continue
                 diff=fm.horizontalAdvance(text)-(right-left)
                 scroll=0
-                karaoke=self.highlight if text==self.line else None
-                if diff>0 and karaoke is not None:
-                    scroll=max(0,min(diff,fm.horizontalAdvance(text[:karaoke])-(right-left)*.75))
-                elif diff>0 and not self.reduce:
+                if diff>0 and not self.reduce:
                     speed=48 if text!=tr.title else 31
                     scroll=min(diff,max(0,(elapsed%(diff/speed+3)-1.15)*speed))
                 elif diff>0:
@@ -813,11 +766,8 @@ class Island(Surface):
                 y=cy+(fm.ascent()-fm.descent())*.5+(0 if self.reduce else 12*shift)
                 p.setPen(color("black",alpha*.38))
                 p.drawText(P(left-scroll,y+0.9),text)
-                p.setPen(color("white",alpha*(.45 if karaoke is not None else (1.0 if hovering and not active else .96))))
+                p.setPen(color("white",alpha*(1.0 if hovering and not active else .96)))
                 p.drawText(P(left-scroll,y),text)
-                if karaoke is not None:
-                    p.setPen(color("#fffad9",alpha))
-                    p.drawText(P(left-scroll,y),text[:karaoke])
             if tr.duration:
                 progress(p,R(left,h-(5.5 if docked else 6.5),right-left,2.0),tr.elapsed()/tr.duration,accent,color("white",.16))
             p.restore()
@@ -830,84 +780,6 @@ class Island(Surface):
             p.setPen(QPen(rim,1))
             p.setBrush(Qt.NoBrush)
             p.drawPath(edge)
-
-    def song_setting(self,prop):
-        key=json.dumps(self.lyric_key,ensure_ascii=False).encode()
-        return "tracks/"+sha256(key).hexdigest()+"/"+prop
-
-    def reload_lyrics(self):
-        if not self.lyric_key or not self.lyric_key[0]:
-            return
-        saved=self.settings.value(self.song_setting("path"),"")
-        try:
-            if self.queued_file:
-                path=self.queued_file
-                self.queued_file=None
-                self.lyrics.load(path)
-                self.settings.setValue(self.song_setting("path"),str(path))
-                self.settings.sync()
-            elif saved=="-":
-                return
-            elif saved and Path(saved).is_file():
-                self.lyrics.load(saved)
-            else:
-                self.lyrics.find(*self.lyric_key)
-        except (OSError,ValueError):
-            self.lyrics.reset()
-            self.notify("Lỗi tệp lời")
-
-    def import_lyrics(self,path=None):
-        key=self.lyric_key
-        if not path:
-            path,_=QFileDialog.getOpenFileName(None,"Chọn tệp lời",str(self.lyrics.folder),
-                                               "Lời và phụ đề (*.lrc *.srt *.vtt)")
-        if not path:
-            return
-        if key!=self.lyric_key:
-            self.notify("Bài đã đổi. Chọn lại")
-            return
-        try:
-            self.lyrics.load(path)
-        except (OSError,ValueError) as err:
-            QMessageBox.warning(None,f"{self.brand} · Không đọc được tệp",str(err))
-            return
-        if not self.track.title:
-            self.queued_file=path
-            self.lyrics.reset()
-            self.notify("Cho bài tới")
-        else:
-            self.settings.setValue(self.song_setting("path"),str(path))
-            self.settings.sync()
-            self.notify("Đã gắn lời")
-
-    def clear_lyrics(self):
-        self.queued_file=None
-        self.lyrics.reset()
-        if self.track.title:
-            self.settings.setValue(self.song_setting("path"),"-")
-            self.set_delay(0)
-
-    def set_delay(self,ms):
-        self.delay=max(-30000 if self.lyrics.path else 0,min(ms,30000))
-        self.settings.setValue(self.song_setting("delay"),self.delay)
-        self.settings.sync()
-        self.notify("Lời %+.2f s"%(self.delay/1000))
-
-    def custom_delay(self):
-        key=self.lyric_key
-        value,ok=QInputDialog.getInt(None,f"{self.brand} · Căn lời","Mili giây (âm là sớm, dương là trễ)" if self.lyrics.path
-                                     else "Độ trễ dòng trực tiếp (mili giây)",self.delay,-30000 if self.lyrics.path else 0,30000,100)
-        if ok and key==self.lyric_key:
-            self.set_delay(value)
-
-    def dragEnterEvent(self,e):
-        urls=e.mimeData().urls()
-        if urls and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).suffix.lower() in FORMATS:
-            e.acceptProposedAction()
-
-    def dropEvent(self,e):
-        self.import_lyrics(e.mimeData().urls()[0].toLocalFile())
-        e.acceptProposedAction()
 
     def mousePressEvent(self,e):
         if e.button()==Qt.LeftButton:
@@ -934,6 +806,20 @@ class Island(Surface):
         screen=QApplication.screenAt(pos) or self.screen()
         self.move(limit(pos-offset,self.size(),screen))
 
+    def should_snap_dock(self,screen):
+        if screen!=QApplication.primaryScreen() or not self.dock_rect:
+            return False
+        top,height,start=self.dock_rect
+        dpr=screen.devicePixelRatio()
+        room=int(start/dpr)-8
+        tb_h=round(height/dpr)
+        if room<56 or tb_h<28 or top<=0 or top/dpr>=screen.geometry().height():
+            return False
+        area=screen.availableGeometry()
+        near_left=(self.x()-screen.geometry().x())<=max(140,room//2)
+        near_bottom=(self.y()+self.height())>=(area.bottom()-42)
+        return near_left and near_bottom
+
     def mouseReleaseEvent(self,e):
         if e.button()==Qt.RightButton:
             self.menu()
@@ -945,14 +831,15 @@ class Island(Surface):
                 self.moving=False
                 self.setCursor(Qt.PointingHandCursor)
                 screen=QApplication.screenAt(e.globalPosition().toPoint()) or self.screen()
-                pin(self,self.pos(),screen)
+                if self.should_snap_dock(screen):
+                    self.reset_position()
+                else:
+                    pin(self,self.pos(),screen)
                 return
             if self.hub.event:
                 self.hub.activate()
             elif self.width()>103 and e.position().x()>=self.width()-(57 if self.hub.focus.active() else 41):
                 self.hub.show(2 if self.hub.focus.active() else 0)
-            elif self.track.title:
-                self.send("toggle")
             else:
                 self.card.show_card()
 
@@ -982,88 +869,41 @@ class Island(Surface):
         self.mixer.activateWindow()
 
     def set_color(self,enabled):
-        self.auto_color=enabled
-        self.accent=palette(self.art) if enabled else None
-        self.settings.setValue("color",enabled)
+        self.auto_color=bool(enabled)
+        self.accent=palette(self.art) if self.auto_color else None
+        self.settings.setValue("color",self.auto_color)
         self.settings.sync()
+        self.update()
+        self.card.update()
 
-    def menu(self):
+    def set_captions(self,enabled):
+        self.captions=bool(enabled)
+        self.settings.setValue("captions",self.captions)
+        self.settings.sync()
+        self.frame()
+
+    def set_reduce(self,enabled):
+        self.reduce=bool(enabled)
+        self.settings.setValue("reduce",self.reduce)
+        self.settings.sync()
+        self.update()
+        self.card.update()
+
+    def is_autorun(self):
+        return start_file().exists()
+
+    def set_autorun(self,enabled):
+        try:
+            autorun(bool(enabled))
+        except OSError:
+            self.notify("Chưa có lối tắt Kenamic")
+
+    def menu(self,from_tray=False):
         self.card.hide()
         self.card.target=self.card.amount=0
-        m=QMenu()
-        m.setFont(font(13,400))
-        m.setStyleSheet("""QMenu{background:#19202e;color:#f8f9ff;padding:6px;border:1px solid #39455b;border-radius:12px;}
-        QMenu::item{padding:7px 22px;border-radius:7px;}
-        QMenu::item:selected{background:#2d3c56;}
-        QMenu::separator{height:1px;background:#2b3548;margin:5px 8px;}""")
-        m.addAction("Tiện ích · Thiết bị",lambda:self.hub.show(0))
-        m.addAction("Thời tiết & Không khí",lambda:self.hub.show(1))
-        if self.hub.air.consent == "allow":
-            m.addAction("Tắt định vị IQAir",self.hub.air.deny_consent)
-        m.addAction("Đổi tên hiển thị…",lambda:(self.hub.show(0),self.hub.panel.start_rename()))
-        m.addAction("Pomodoro",lambda:self.hub.show(2))
-        m.addAction("Lịch sử Clipboard",lambda:self.hub.show(3))
-        m.addAction(f"Cập nhật {self.brand}",lambda:self.hub.show(4))
-        m.addSeparator()
-        backgrounds=m.addMenu("Hà Nội · "+THEMES[self.theme][0])
-        for i,name in [(-1,"Tự đổi theo mùa")]+[(i,theme[0]) for i,theme in enumerate(THEMES)]:
-            a=backgrounds.addAction(name)
-            a.setCheckable(True)
-            a.setChecked(i==(-1 if self.seasonal else self.theme))
-            a.triggered.connect(lambda checked=False,i=i:self.choose(i))
-        backgrounds.addSeparator()
-        accent=backgrounds.addAction("Hòa màu ảnh bìa")
-        accent.setCheckable(True)
-        accent.setChecked(self.auto_color)
-        accent.triggered.connect(self.set_color)
-        words=m.addMenu("Lời và phụ đề")
-        words.addAction("Chọn tệp cho bài này…" if self.track.title else "Chọn tệp cho bài sắp phát…",
-                        lambda:self.import_lyrics())
-        words.addAction("Mở thư mục lời",lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.lyrics.folder))))
-        if self.lyrics.path or self.queued_file:
-            words.addAction("Bỏ gắn · "+Path(self.lyrics.path or self.queued_file).name,self.clear_lyrics)
-        if self.track.title:
-            words.addSeparator()
-            words.addAction("Căn lời · %+.2f s…"%(self.delay/1000),self.custom_delay)
-            words.addAction("Sớm hơn 0,2 giây",lambda:self.set_delay(self.delay-200)).setEnabled(bool(self.lyrics.path or self.delay>0))
-            words.addAction("Trễ hơn 0,2 giây",lambda:self.set_delay(self.delay+200))
-            words.addAction("Đặt lại",lambda:self.set_delay(0))
-        m.addAction("Âm lượng từng ứng dụng…",self.show_mixer)
-        seconds=self.sleep.remaining()
-        sleep=m.addMenu("Hẹn dừng nhạc"+(" · %d:%02d"%divmod(seconds,60) if seconds else ""))
-        for minutes in (15,30,60):
-            sleep.addAction(str(minutes)+" phút",lambda checked=False,n=minutes:self.sleep.start(n))
-        if seconds:
-            sleep.addAction("Hủy hẹn",lambda:self.sleep.start(0))
-        where=m.addMenu("Vị trí")
-        where.addAction("Về góc trái Taskbar",self.reset_position)
-        for i,screen in enumerate(QApplication.screens(),1):
-            where.addAction(f"Màn hình {i} · {screen.name()}",lambda checked=False,s=screen:
-                            pin(self,s.availableGeometry().topLeft()+QPoint(18,18),s))
-        m.addSeparator()
-        if self.favorites:
-            saved=m.addMenu("Yêu thích · Tìm lại")
-            for item in self.favorites:
-                action=saved.addAction(item[0][:60].replace("&","&&"))
-                action.triggered.connect(lambda checked=False,item=item:self.search(item))
-            m.addSeparator()
-        reduce=m.addAction("Giảm chuyển động")
-        reduce.setCheckable(True)
-        reduce.setChecked(self.reduce)
-        startup=m.addAction("Mở cùng Windows")
-        startup.setCheckable(True)
-        startup.setChecked(start_file().exists())
-        m.addSeparator()
-        quit_action=m.addAction(f"Thoát {self.brand}")
-        result=m.exec(QCursor.pos())
-        if result==quit_action:
-            QApplication.quit()
-        elif result==reduce:
-            self.reduce=reduce.isChecked()
-            self.settings.setValue("reduce",self.reduce)
-            self.settings.sync()
-        elif result==startup:
-            autorun(startup.isChecked())
+        if self.context_menu is None:
+            self.context_menu=ContextMenu(self)
+        self.context_menu.popup(from_tray)
 
 def icon_file():
     # Older updaters and existing Windows shortcuts expect the icon at the package root.

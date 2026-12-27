@@ -8,7 +8,7 @@ from island import Island, Card, QApplication, QPainter, QColor, QPixmap, Track,
 app = QApplication([])
 air = SimpleNamespace(reading=None)
 bar = SimpleNamespace(brand="Kenamic", hub=SimpleNamespace(air=air), track=Track(), reduce=False,
-                      phase=4, power=0, accent=None, art=QPixmap(), angle=0, is_favorite=lambda: False,
+                      phase=4, power=0, accent=None, art=QPixmap(), angle=0,
                       sleep=SimpleNamespace(remaining=lambda: 0))
 card = Card(bar)
 card.amount = 1
@@ -31,7 +31,7 @@ try:
                 assert card.item(P(x, 108)) == ("air" if column else "")
     bar.track = Track("Title", "Artist", "", True, 89, 217, 1, now(), b"", True, True, True)
     card.grab()
-    assert set(card.hit) == {"heart", "prev", "toggle", "next", "search", "seek"}
+    assert set(card.hit) == {"prev", "toggle", "next", "seek"}
 finally:
     p.end()
 
@@ -74,9 +74,6 @@ pill.changed -= 1
 pill.docked = False
 assert not pill.draw_idle(None)
 pill.docked = True
-pill.highlight = 0
-assert not pill.draw_idle(None)
-pill.highlight = None
 pill.brand = pill.line = "A very long name that must keep scrolling"
 assert not pill.draw_idle(None)
 pill.brand = pill.line = "Kenamic"

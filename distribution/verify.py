@@ -41,6 +41,7 @@ if len(sys.argv)==1:
         remove=folders["Programs"]/REMOVE_LINK
         assert shortcut(remove).GetArguments()==f'-B "{prefix / "uninstall.py"}"'
         assert (prefix/REMOVE_LINK).is_file()
+        (prefix/"lyrics").mkdir(exist_ok=True)
         lyrics=prefix/"lyrics/personal.lrc"
         lyrics.write_bytes(b"ok")
         (prefix/".iqair_key").write_bytes(b"test")

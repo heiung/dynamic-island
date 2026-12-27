@@ -32,15 +32,13 @@ app=QApplication([])
 b=Island()
 tmp=QTemporaryDir()
 b.settings=QSettings(tmp.path()+"/settings.ini",QSettings.IniFormat)
-b.favorites=[]
 b.track=Track("Test", "Local", "Browser", True, 30,120,1,now(),b"",True,True,True)
 c=b.card
 c.amount=1
 c.grab()
-assert set(c.hit)==set(["prev","next","heart","search","toggle","seek"])
-for k in ("prev","next","toggle","heart"):
+assert set(c.hit)=={"prev","next","toggle","seek"}
+for k in ("prev","next","toggle"):
     QTest.mouseClick(c,Qt.LeftButton,pos=c.hit[k].center().toPoint())
-assert b.is_favorite()
 assert [b.media.commands.get_nowait()[0] for _ in range(3)]==["skip_previous","skip_next","toggle_play_pause"]
 QTest.mousePress(c,Qt.LeftButton,pos=QPoint(35,154))
 QTest.mouseRelease(c,Qt.LeftButton,pos=QPoint(220,154))

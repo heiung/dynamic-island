@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor,QPainterPath,QPen,QFontMetricsF
 from scenes import P,R,label,font,color
 
-def icon(p,key,x,y,enabled,hover,liked,playing):
+def icon(p,key,x,y,enabled,hover,playing):
     p.save()
     p.translate(x,y)
     p.setPen(Qt.NoPen)
@@ -27,20 +27,6 @@ def icon(p,key,x,y,enabled,hover,liked,playing):
             path.lineTo(offset,8)
             path.closeSubpath()
             p.drawPath(path)
-    elif key=="heart":
-        p.setBrush(QColor("#ff678e") if liked else Qt.NoBrush)
-        p.setPen(QPen(QColor("#ff8fa9") if liked else color("white",.9),1.25,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
-        path=QPainterPath(P(0,7.2))
-        path.cubicTo(-1,6,-8.4,.9,-8.4,-3)
-        path.cubicTo(-8.4,-7.8,-2.8,-9,0,-5)
-        path.cubicTo(2.8,-9,8.4,-7.8,8.4,-3)
-        path.cubicTo(8.4,.9,1,6,0,7.2)
-        p.drawPath(path)
-    elif key=="search":
-        p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(color("white",.85),1.25,Qt.SolidLine,Qt.RoundCap))
-        p.drawEllipse(P(-1.7,-1.7),5.7,5.7)
-        p.drawLine(P(2.4,2.4),P(7,7))
     p.restore()
 
 def clock_text(seconds):
@@ -69,13 +55,11 @@ def player(card,p):
     p.restore()
     label(p,R(211,65,211,23),tr.artist or b.source(),15,500,color("white",.79))
     seekable=tr.seek and tr.duration>0
-    actions=(("heart",219,True),("prev",262,tr.prev or seekable),("toggle",316,tr.native),
-             ("next",369,tr.next or seekable),("search",411,True))
-    liked=b.is_favorite()
+    actions=(("prev",256,tr.prev or seekable),("toggle",316,tr.native),("next",376,tr.next or seekable))
     for key,x,enabled in actions:
         if enabled:
-            card.hit[key]=R(x-19,90,38,47)
-        icon(p,key,x,113,enabled,key==card.hover,liked,tr.playing)
+            card.hit[key]=R(x-22,90,44,47)
+        icon(p,key,x,113,enabled,key==card.hover,tr.playing)
     pos=card.drag*tr.duration if card.drag is not None else tr.elapsed()
     ratio=min(1,pos/tr.duration) if tr.duration else 0
     p.setPen(Qt.NoPen)

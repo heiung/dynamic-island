@@ -119,6 +119,8 @@ class Hub(QObject):
         self.bar.card.update()
         if self.panel:
             self.panel.air_page.refresh()
+        if self.bar.context_menu and self.bar.context_menu.isVisible():
+            self.bar.context_menu.update()
 
     def air_alert(self,reading):
         _,lbl,tip=aqi_meta(reading.aqius)

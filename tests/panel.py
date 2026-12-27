@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from island import *
 from PySide6.QtTest import QTest
-from PySide6.QtCore import QTemporaryDir
+from PySide6.QtCore import QTemporaryDir,QUrl
 from hub import Panel
 app=QApplication([])
 b=Island()

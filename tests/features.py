@@ -7,47 +7,34 @@ from PySide6.QtTest import QTest
 from PySide6.QtCore import QTemporaryDir,QRect
 from PySide6.QtWidgets import QSlider,QLabel
 import extras
-from lyrics import Lyrics,parse
 
 app=QApplication([])
 b=Island()
 tmp=QTemporaryDir()
 folder=Path(tmp.path())
 b.settings=QSettings(str(folder/'test.ini'),QSettings.IniFormat)
-b.lyrics=Lyrics(folder)
 b.floating=False
 b.seasonal=False
 b.auto_color=True
 b.theme=0
 tr=Track("Test","Local","Browser",False,10.55,50)
 b.receive(tr)
-lyrics=folder/'x.lrc'
-lyrics.write_text("[00:05]One\n[00:10.00]<00:10.00>Hà <00:10.50>Nội <00:11.00>bốn <00:11.50>mùa<00:12.25>\n[00:13.10]Test",encoding="utf8")
-b.import_lyrics(str(lyrics))
+# Realtime browser captions toggle (offline .lrc/.srt/.vtt removed).
 b.notice_end=0
-assert b.text()=="Hà Nội bốn mùa" and b.highlight==7,(b.text(),b.highlight)
-b.set_delay(200)
+assert b.captions is True
+b.media.caption=(now(),"Test","Dòng phụ đề live","YouTube","Local")
+assert b.text()=="Dòng phụ đề live",b.text()
+b.set_captions(False)
 b.notice_end=0
-assert b.text()=="Hà Nội bốn mùa" and b.highlight==3
-b.set_delay(-600)
+assert b.captions is False and b.settings.value("captions",True,type=bool) is False
+assert b.text()=="Test",b.text()
+b.set_captions(True)
 b.notice_end=0
-assert b.text()=="Hà Nội bốn mùa" and b.highlight==11
-assert b.lyrics.at(12.3)==("",None)
-b.receive(Track())
-assert not b.lyrics.path
-b.receive(tr)
-assert b.lyrics.path==lyrics and b.delay==-600
-b.clear_lyrics()
-b.notice_end=0
-assert b.text()=="Test"
-(folder/"Local - Test.vtt").write_text("WEBVTT\n\n00:00:06.000 --> 00:00:12.000\nHà <00:00:09.000>Nội",encoding="utf8")
-b.lyrics.find("Test","Local")
-assert b.lyrics.at(9.5)==("Hà Nội",6)
-s=folder/"x.srt"
-s.write_text("1\n00:00:08,100 --> 00:00:11,000\n<i>Phụ đề</i>\n",encoding="utf8")
-b.lyrics.load(s)
-assert b.lyrics.at(9)==("Phụ đề",None)
-print("LRC, SRT, VTT, word boundaries, repeat load and time shifts OK")
+assert b.captions is True and b.settings.value("captions",False,type=bool) is True
+assert b.text()=="Dòng phụ đề live",b.text()
+b.media.caption=(now()-5,"Test","Phụ đề cũ","YouTube","Local")
+assert b.text()=="Test",b.text()
+print("Realtime captions toggle OK")
 b.track=Track("Test","Local","Browser",True,10,50)
 b.sleep.start(15)
 assert 899<=b.sleep.remaining()<=900
@@ -93,6 +80,23 @@ restore(b)
 assert b.pos()==pos
 b.reset_position()
 assert b.x()==0 and b.docked and not b.floating
+# Left-clicking the pill while music is playing opens the control Card instead of pausing.
+b.card.hide()
+b.track=Track("Test","Local","Browser",True,10,50,1,now(),b"",True,True,True)
+QTest.mouseClick(b,Qt.LeftButton,pos=QPoint(80,20))
+assert b.card.isVisible() and b.media.commands.empty(),(b.card.isVisible(),"expected card without pause")
+b.card.hide()
+# Dragging the floating pill near the bottom-left Taskbar corner snaps it back to docked mode.
+scr=QApplication.primaryScreen()
+dpr=scr.devicePixelRatio()
+b.dock_rect=(round(scr.availableGeometry().bottom()*dpr),round(48*dpr),round(470*dpr))
+b.floating=True
+b.docked=False
+b.move(scr.availableGeometry().left()+30,scr.availableGeometry().bottom()-b.height()-20)
+QTest.mousePress(b,Qt.LeftButton,pos=QPoint(24,14))
+QTest.mouseMove(b,QPoint(12,24))
+QTest.mouseRelease(b,Qt.LeftButton,pos=QPoint(12,24))
+assert b.docked and not b.floating and b.x()==0,(b.docked,b.floating,b.pos())
 class Screen:
     def geometry(self):
         return QRect(-1600,50,1600,900)
@@ -121,10 +125,70 @@ sliders[0].setValue(45)
 assert v1.val==.45 and v2.val==.63
 extras.sessions=real
 print("Independent volume OK")
-def close_menu():
-    menu=app.activePopupWidget()
-    if menu:
-        menu.close()
-QTimer.singleShot(120,close_menu)
+# Exercise the new Fluent Popover ContextMenu without touching real Startup or network.
+auto_state={"on":True}
+b.is_autorun=lambda: auto_state["on"]
+b.set_autorun=lambda v: auto_state.__setitem__("on",bool(v))
+b.hub.air.refresh=lambda: None
+b.hub.air.cache_path=folder/"air_cache.json"
+b.hub.air.deny_consent()
+b.floating=False
+b.docked=True
+b.seasonal=False
+b.theme=0
+b.auto_color=True
+b.captions=True
+b.reduce=False
+b.sleep.start(0)
 b.menu()
-print("Menu OK")
+cm=b.context_menu
+QTest.qWait(30)
+assert cm.isVisible() and QApplication.activePopupWidget() is cm
+assert "dock" not in cm.hit and cm.height()==418,cm.size()
+assert not cm.grab().isNull()
+# Live theme & auto-season switch without closing.
+cm.trigger("theme_2")
+assert b.theme==2 and not b.seasonal and cm.isVisible()
+cm.trigger("theme_auto")
+assert b.seasonal and cm.isVisible()
+# Live quick toggles without closing.
+cm.trigger("auto_color")
+assert b.auto_color is False and cm.isVisible()
+cm.trigger("auto_color")
+assert b.auto_color is True and cm.isVisible()
+cm.trigger("captions")
+assert b.captions is False and cm.isVisible()
+cm.trigger("captions")
+assert b.captions is True and cm.isVisible()
+cm.trigger("location")
+assert b.hub.air.consent=="allow" and cm.isVisible()
+cm.trigger("location")
+assert b.hub.air.consent=="deny" and cm.isVisible()
+cm.trigger("reduce")
+assert b.reduce is True and cm.isVisible()
+cm.trigger("reduce")
+assert b.reduce is False and cm.isVisible()
+cm.trigger("autorun")
+assert auto_state["on"] is False and cm.isVisible()
+cm.trigger("autorun")
+assert auto_state["on"] is True and cm.isVisible()
+# Sleep start & cancel inline without closing.
+cm.trigger("sleep_15")
+QTest.qWait(20)
+assert b.sleep.remaining()>0 and "sleep_cancel" in cm.hit and cm.isVisible()
+cm.trigger("sleep_cancel")
+QTest.qWait(20)
+assert b.sleep.remaining()==0 and "sleep_15" in cm.hit and cm.isVisible()
+# Escape closes popup.
+QTest.keyClick(cm,Qt.Key_Escape)
+assert not cm.isVisible()
+# Floating mode adds the contextual dock row (height == 465).
+b.floating=True
+b.docked=False
+b.menu()
+QTest.qWait(30)
+assert cm.isVisible() and "dock" in cm.hit and cm.height()==465,cm.size()
+assert not cm.grab().isNull()
+cm.trigger("dock")
+assert not cm.isVisible() and not b.floating and b.docked and b.x()==0
+print("Fluent ContextMenu OK")
