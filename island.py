@@ -1,6 +1,6 @@
 import os
 from dataclasses import replace
-from datetime import date
+from datetime import date,datetime
 from hashlib import sha256
 import sys
 from pathlib import Path
@@ -96,14 +96,7 @@ class Surface(QWidget):
             q=QPainter(self.background)
             smooth(q)
             if panel:
-                if light:
-                    q.fillRect(R(0,0,self.width(),self.height()),color("#f4f6fa",.96))
-                    dissolved_panorama(q,self.width(),self.height(),index,dpr,base_alpha=0.82,light=True)
-                    q.fillRect(R(0,0,self.width(),self.height()),gradient(0,0,0,self.height(),color("white",.45),color("white",0),color("#0f172a",.04)))
-                else:
-                    q.fillRect(R(0,0,self.width(),self.height()),color("#1c1e22",.93))
-                    dissolved_panorama(q,self.width(),self.height(),index,dpr,base_alpha=0.90)
-                    q.fillRect(R(0,0,self.width(),self.height()),gradient(0,0,0,self.height(),color("white",.04),color("white",0),color("black",.14)))
+                panorama(q,index,light=light)
             else:
                 taskbar_backdrop(q,self.width(),self.height(),index,dpr,docked,playing,light=light)
             q.end()
@@ -158,18 +151,18 @@ class Card(Surface):
             p.translate(0,-h)
         edge=rounded(R(.5,.5,w-1,h-1),12)
         p.setClipPath(edge)
-        self.backdrop(p,b.theme,True,light=light)
-        live(p,w,h,b.theme,b.phase,b.power,True,light=light)
+        theme=getattr(b,"display_theme",b.theme)
+        self.backdrop(p,theme,True,light=light)
+        live(p,w,h,theme,b.phase,panel=True,reduce=b.reduce)
         tint(p,w,h,b.accent,light=light)
         if tr.title:
-            vinyl(p,165,65,31,b.angle,b.art,b.accent or THEMES[b.theme][5])
             player(self,p)
         else:
             reading=b.hub.air.reading
             today=date.today()
             weekday=("Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật")[today.weekday()]
             top=14 if reading else 27
-            ink=QColor(LIGHT_ACCENTS[b.theme]) if light else QColor(THEMES[b.theme][1]).lighter(135)
+            ink=QColor(LIGHT_ACCENTS[theme] if light else ACCENTS[theme])
             main_ink="#141923" if light else "#ffffff"
             body_ink=color("#141923",.82) if light else color("white",.90)
             sub_ink=color("#141923",.68) if light else color("white",.76)
@@ -185,21 +178,7 @@ class Card(Surface):
                 self.hit["air"]=R(206,79,216,52)
             else:
                 label(p,R(211,top+63,211,24),"Chưa phát nhạc",15,500,sub_ink)
-            label(p,R(18,148,167,30),THEMES[b.theme][0],13,500,color("#141923",.78) if light else color("white",.86))
-            for i,theme in enumerate(THEMES):
-                x=292+39*i
-                self.hit[str(i)]=R(x-16,146,32,32)
-                g=QLinearGradient(x-7,155,x+7,169)
-                g.setColorAt(0,QColor(theme[1]))
-                g.setColorAt(1,QColor(theme[3]))
-                p.setPen(Qt.NoPen)
-                p.setBrush(g)
-                p.drawEllipse(P(x,162),9,9)
-                if i==b.theme or self.hover==str(i):
-                    ring_c=color("#141923",.85 if i==b.theme else .45) if light else color("white",1 if i==b.theme else .55)
-                    p.setPen(QPen(ring_c,1.25))
-                    p.setBrush(Qt.NoBrush)
-                    p.drawEllipse(P(x,162),12,12)
+            label(p,R(19,154,196,29),THEMES[theme].title,13,550,main_ink)
         p.setClipping(False)
         p.setPen(QPen(color("#0f172a",.13) if light else color("white",.13),1))
         p.setBrush(Qt.NoBrush)
@@ -229,9 +208,7 @@ class Card(Surface):
             self.update()
             return
         k=self.item(e.position())
-        if k.isdigit():
-            self.bar.choose(int(k))
-        elif k=="air":
+        if k=="air":
             self.bar.hub.show(1)
         elif k in ("prev","next") and not getattr(self.bar.track,k):
             tr=self.bar.track
@@ -249,11 +226,10 @@ class Island(Surface):
         self.settings=QSettings(str(ROOT/"preferences.ini"),QSettings.IniFormat)
         self.brand=clean_name(self.settings.value("name",APP_NAME,type=str))
         self.setAccessibleName(f"{self.brand} · Nhạc trên thanh tác vụ")
-        self.theme=self.settings.value("theme",0,type=int)%4
         self.light=taskbar_light()
-        self.seasonal=self.settings.value("seasonal",True,type=bool)
-        if self.seasonal:
-            self.theme=((date.today().month-2)%12)//3
+        self.preview=None
+        self.load_wallpaper()
+        self._clock_minute=None
         self.auto_color=self.settings.value("color",True,type=bool)
         self.accent=None
         self.angle=0
@@ -375,6 +351,13 @@ class Island(Surface):
     def check_layout(self):
         self.sync_appearance()
         self.tray_watch.refresh_tray()
+        self.refresh_day(date.today().toordinal())
+        if self.reduce and THEMES[self.display_theme].key=="ben-thanh":
+            minute=datetime.now().replace(second=0,microsecond=0)
+            if self._clock_minute!=minute:
+                self._clock_minute=minute
+                self.update()
+                self.card.update()
         # Explorer can be late, unavailable or blocked in UI Automation.
         if self.last_layout is None or now()-self.last_layout>6:
             self.place(0,0,0)
@@ -430,11 +413,6 @@ class Island(Surface):
     def place(self,top,height,start):
         self.dock_rect=(top,height,start)
         self.last_layout=now()
-        if self.seasonal:
-            season=((date.today().month-2)%12)//3
-            if season!=self.theme:
-                self.theme=season
-                self.sync_theme()
         if self.press is not None:
             return
         if self.floating:
@@ -485,15 +463,48 @@ class Island(Surface):
         elif not self.docked or not above_tray(self):
             on_top(self)
 
+    def load_wallpaper(self):
+        # Old numeric season IDs have no equivalent in the new gallery.
+        key=self.settings.value("wallpaper","",type=str)
+        self.theme=next((i for i,s in enumerate(THEMES) if s.key==key),0)
+        self.daily=self.settings.value("wallpaperDaily",False,type=bool)
+        today=date.today().toordinal()
+        self.theme_day=self.settings.value("wallpaperDay",today,type=int)
+        self.refresh_day(today,notify=False)
+
+    def refresh_day(self,today,notify=True):
+        if self.daily and today!=self.theme_day:
+            self.theme=(self.theme+today-self.theme_day)%len(THEMES)
+            self.theme_day=today
+            if notify:
+                self.sync_theme()
+
     def choose(self,i):
-        self.seasonal=i<0
-        if self.seasonal:
-            i=((date.today().month-2)%12)//3
-        self.settings.setValue("seasonal",self.seasonal)
+        self.preview=None
         self.theme=i
-        self.settings.setValue("theme",i)
+        self.theme_day=date.today().toordinal()
+        self.settings.setValue("wallpaper",THEMES[i].key)
+        self.settings.setValue("wallpaperDay",self.theme_day)
+        self.settings.setValue("wallpaperDaily",self.daily)
         self.settings.sync()
         self.sync_theme()
+
+    def set_daily(self,enabled):
+        self.daily=bool(enabled)
+        self.choose(self.theme)
+
+    def preview_wallpaper(self,i):
+        if self.preview==i:
+            return
+        self.preview=i
+        self.update()
+        self.card.update()
+        if self.hub.panel:
+            self.hub.panel.backdrop.update()
+
+    @property
+    def display_theme(self):
+        return self.theme if self.preview is None else self.preview
 
     def sync_theme(self):
         self.update()
@@ -676,7 +687,7 @@ class Island(Surface):
             return False
         reading=self.hub.air.reading
         dpr=self.devicePixelRatioF()
-        key=(self.theme,w,h,dpr,self.brand,reading,self.light)
+        key=(self.display_theme,w,h,dpr,self.brand,reading,self.light)
         if key!=self._idle_key:
             # A long name can scroll, so keep the normal paint path for it.
             if metrics(16,700).horizontalAdvance(self.brand)>w-126:
@@ -691,7 +702,7 @@ class Island(Surface):
             self._idle_pix=pix
             self._idle_key=key
         p.drawPixmap(0,0,self._idle_pix)
-        live(p,w,h,self.theme,self.phase,self.power,False,True,light=self.light)
+        live(p,w,h,self.display_theme,self.phase,reduce=self.reduce)
         draw_meter(p,w-35,h/2,self.phase,self.power,False,True,_IDLE_INK_LIGHT if self.light else _IDLE_INK)
         return True
 
@@ -706,8 +717,8 @@ class Island(Surface):
             p.setClipPath(edge)
         if self.hub.event:
             if not docked:
-                self.backdrop(p,self.theme,False,False,playing_ui,light=light)
-                live(p,w,h,self.theme,self.phase,self.power,False,False,light=light)
+                self.backdrop(p,self.display_theme,False,False,playing_ui,light=light)
+                live(p,w,h,self.display_theme,self.phase,playing=playing_ui,reduce=self.reduce)
             self.hub.draw(p,w,h)
             if edge is not None:
                 p.setClipping(False)
@@ -723,9 +734,9 @@ class Island(Surface):
                 p.setBrush(Qt.NoBrush)
                 p.drawPath(edge)
             return
-        self.backdrop(p,self.theme,False,docked,playing_ui,light=light)
+        self.backdrop(p,self.display_theme,False,docked,playing_ui,light=light)
         if not static_idle:
-            live(p,w,h,self.theme,self.phase,self.power,False,docked,light=light)
+            live(p,w,h,self.display_theme,self.phase,playing=playing_ui,reduce=self.reduce)
         focused=self.hub.focus.active() and w>152
         hovering=self.underMouse()
         if docked and hovering:
@@ -757,12 +768,12 @@ class Island(Surface):
                 self._hover_pix=glow
                 self._hover_key=hkey
             p.drawPixmap(0,0,self._hover_pix)
-        accent=self.accent or ACCENTS[self.theme]
-        bar_accent=(QColor(self.accent).darker(140).name() if self.accent else LIGHT_ACCENTS[self.theme]) if light else accent
+        accent=self.accent or ACCENTS[self.display_theme]
+        bar_accent=(QColor(self.accent).darker(140).name() if self.accent else LIGHT_ACCENTS[self.display_theme]) if light else accent
         if tr.title:
-            vx=24 if docked else h/2+2
+            vx=74 if w>=230 else (24 if docked else h/2+2)
             vy=(h/2-1) if docked else h/2
-            vr=min(15,h/2-5) if docked else h/2-2
+            vr=min(16,h/2-3)
             spot(p,vx+2,vy,h*1.05,accent,(.12 if self.accent else .08) if light else (.18 if self.accent else .12))
             vinyl(p,vx,vy,vr,self.angle,self.art,accent)
         if focused:
@@ -779,7 +790,7 @@ class Island(Surface):
         reading=self.hub.air.reading
         show_air=not tr.title and not focused and now()>=self.notice_end and reading is not None
         if w>145:
-            left=(48 if docked else h+7) if tr.title else ((60 if docked else 53) if focused else ((74 if docked else 58) if show_air else (80 if docked else 62)))
+            left=(98 if w>=230 else (48 if docked else h+7)) if tr.title else ((60 if docked else 53) if focused else ((74 if docked else 58) if show_air else (80 if docked else 62)))
         else:
             left=39
         right=w-(60 if focused else 46 if w>103 else 10)

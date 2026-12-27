@@ -1,10 +1,10 @@
 # Kenamic
 
-Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
+Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên tám nền động về Việt Nam.
 
 **[Tải Kenamic cho Windows 11 x64](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Ghi chú phát hành](https://github.com/heiung/dynamic-island/releases/latest) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
-![Bốn mùa Hà Nội](assets/hanoi.png)
+![Tám nền động Việt Nam](assets/vietnam.png)
 
 ## Cài nhanh bằng PowerShell (khuyên dùng trên Windows 11 bật Smart App Control)
 
@@ -89,15 +89,18 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 
 ## Sử dụng
 
-- Rê chuột hoặc nhấp vào viên thuốc để mở bảng điều khiển nhạc. Chọn một trong bốn nền khi chưa phát nhạc hoặc bấm chuột phải bất kỳ lúc nào.
+- Rê chuột hoặc nhấp vào viên thuốc để mở bảng điều khiển nhạc.
 - Bấm nút giữa trên bảng phát nhạc để tạm dừng hoặc phát tiếp. Bấm hoặc kéo thanh thời gian để tua nếu trình phát cho phép. Khi trình phát không hỗ trợ chuyển bài nhưng cho phép tua, hai nút bên cạnh sẽ lùi hoặc tiến 10 giây.
 - Cuộn trên Island để đổi âm lượng đầu ra mặc định của Windows.
-- Bấm chuột phải trên Island hoặc biểu tượng khay hệ thống để mở menu nhanh: **Mở Tiện ích**, đổi nền 4 mùa hoặc **Tự động theo mùa**, **Hòa màu ảnh bìa**, **Hẹn dừng** (`15p` / `30p` / `60p` / `Hủy`), **Về góc trái Taskbar** (chỉ hiện khi đang nổi), các công tắc **Lời & phụ đề**, **Định vị thời tiết**, **Giảm chuyển động**, **Mở cùng Windows**, và thoát.
+- Bấm chuột phải trên Island hoặc biểu tượng khay hệ thống để mở menu nhanh: **Mở Tiện ích**, **Hòa màu ảnh bìa**, **Hẹn dừng** (`15p` / `30p` / `60p` / `Hủy`), **Về góc trái Taskbar** (chỉ hiện khi đang nổi), các công tắc **Lời & phụ đề**, **Định vị thời tiết**, **Giảm chuyển động**, **Mở cùng Windows**, và thoát.
 - Khi chưa phát nhạc, bảng hiện ngày và tên ứng dụng. Nếu có dữ liệu không khí, bấm vào phần thời tiết hoặc AQI để xem chi tiết.
 
-## Hà Nội và điều khiển nhanh
+## Hình nền và điều khiển nhanh
 
-- **Hà Nội** tự đổi theo tháng trên máy. Tháng 2–4 là Hồ Gươm mùa xuân, tháng 5–7 là Hồ Tây mùa hạ, tháng 8–10 là Cột Cờ mùa thu, tháng 11–1 là Long Biên mùa đông. Chọn một cảnh để giữ cố định. Giao diện viên thuốc, bảng nhạc, menu chuột phải, bảng Tiện ích và Bộ trộn tự đồng bộ theo Taskbar **sáng / tối** của Windows 11. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Đĩa vinyl xoay khi đang phát và dừng khi tạm dừng hoặc bật Giảm chuyển động.
+- Bấm chuột giữa trên Island → **Tổng quan → Hình nền**. Rê chuột để xem thử trên thanh và đầu bảng. Bấm để lưu, nhấn mũi tên quay lại hoặc Esc để về Tổng quan.
+- **Địa danh** gồm Khuê Văn Các, Lăng Chủ tịch Hồ Chí Minh, Cầu Rồng, Chợ Bến Thành và Cột cờ Lũng Cú. **Đời sống** gồm Tết Nguyên Đán, Bia hơi vỉa hè và Banh đũa.
+- **Tự đổi nền mỗi ngày** chuyển lần lượt qua tám nền theo ngày trên máy, kể cả sau khi khởi động lại. Chọn thủ công sẽ đặt lại điểm bắt đầu. Tắt công tắc để giữ nền đang dùng. Khi nâng cấp từ bộ bốn mùa, Kenamic bắt đầu với Khuê Văn Các và tắt tự đổi.
+- Island, bảng nhạc, menu chuột phải, bảng Tiện ích và Bộ trộn đồng bộ theo Taskbar **sáng / tối** của Windows 11. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Đĩa vinyl chỉ hiện trên thanh thu gọn có nhạc. **Giảm chuyển động** dừng hiệu ứng nền và đĩa xoay. Đồng hồ Chợ Bến Thành vẫn hiển thị giờ địa phương.
 - **Âm lượng từng ứng dụng** có thanh riêng cho các ứng dụng có phiên âm thanh trên thiết bị mặc định. Các tab cùng trình duyệt dùng chung một thanh. Chọn Làm mới sau khi mở ứng dụng mới.
 - **Hẹn dừng nhạc** tạm dừng phiên phát Windows đang hoạt động sau 15, 30 hoặc 60 phút. Trình phát cần hỗ trợ lệnh tạm dừng của Windows. Chọn Hủy hẹn để bỏ bộ đếm. Thoát ứng dụng cũng hủy hẹn.
 - Giữ chuột trái và kéo viên thuốc đến vị trí bất kỳ, kể cả màn hình khác. Vị trí được lưu theo màn hình. Kéo viên thuốc lại gần góc dưới bên trái Taskbar để tự hút về như ban đầu, hoặc bấm chuột phải → **Về góc trái Taskbar** khi đang ở chế độ nổi. Nếu không thấy viên thuốc, mở menu từ biểu tượng khay hệ thống.
@@ -106,10 +109,10 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 
 Bấm nút chuột giữa trên Island, bấm biểu tượng bốn ô ở đầu phải khi rê chuột hoặc bấm biểu tượng Kenamic trong khay hệ thống. Bấm Esc để đóng. Menu chuột phải cũng có nút **Mở Tiện ích**.
 
-- **Thiết bị** hiển thị pin máy, micro mặc định, danh sách đầu ra và thanh chỉnh sáng màn hình tích hợp qua WMI. Kéo thanh để đổi độ sáng ngay trong khi kéo. Bấm hàng **Micro** để bật hoặc tắt tiếng của micro mặc định trên Windows. Trạng thái này không xác định ứng dụng nào đang ghi âm. Chọn đầu ra để đổi thiết bị phát thông thường và đa phương tiện. Thiết bị riêng của cuộc gọi được giữ nguyên.
+- **Tổng quan** hiển thị pin máy, micro mặc định, danh sách đầu ra và thanh chỉnh sáng màn hình tích hợp qua WMI. Kéo thanh để đổi độ sáng ngay trong khi kéo. Bấm hàng **Micro** để bật hoặc tắt tiếng của micro mặc định trên Windows. Trạng thái này không xác định ứng dụng nào đang ghi âm. Chọn đầu ra để đổi thiết bị phát thông thường và đa phương tiện. Thiết bị riêng của cuộc gọi được giữ nguyên.
 - Khi Windows thêm đầu ra âm thanh, Island hiện thông báo kết nối. Phần trăm pin tai nghe phụ thuộc vào thông tin Bluetooth mà trình điều khiển cung cấp và việc nhận diện tên thiết bị. Cảnh báo ở mức 15% cho tai nghe, 20%, 10% và 5% cho máy khi không cắm sạc.
 - **Thư mục tải** theo dõi tệp mới trong một thư mục. Sau khi tệp hết đuôi tạm, ổn định và mở được độc quyền, Island báo hoàn tất. Bấm vào thông báo để mở thư mục. Tệp được sao chép vào đây cũng có thể được báo. Tệp ghi đè và các thư mục con không được theo dõi.
-- **Zalo** chỉ nhận các thông báo Windows đang hiện có nhãn Zalo và nội dung được giao diện trợ năng cung cấp. Bấm khi có ô trả lời để đặt con trỏ vào ô đó trên thông báo gốc. Bạn tự gõ và gửi. Nếu ô không có hoặc thông báo đã biến mất, Kenamic mở Zalo. Không đọc cuộc trò chuyện trong cửa sổ chính. Không lưu nội dung vào tệp. Có thể tắt xem trước ở thẻ Thiết bị.
+- **Zalo** chỉ nhận các thông báo Windows đang hiện có nhãn Zalo và nội dung được giao diện trợ năng cung cấp. Bấm khi có ô trả lời để đặt con trỏ vào ô đó trên thông báo gốc. Bạn tự gõ và gửi. Nếu ô không có hoặc thông báo đã biến mất, Kenamic mở Zalo. Không đọc cuộc trò chuyện trong cửa sổ chính. Không lưu nội dung vào tệp. Có thể tắt xem trước ở thẻ Tổng quan.
 - **Tên hiển thị** (nhấp trực tiếp vào tiêu đề ở đầu bảng điều khiển) cho phép đổi tên tối đa 24 ký tự ngay sau khi cài đặt. Tên mới được lưu trong `preferences.ini` và đồng bộ ngay trên viên thuốc Island, thẻ phát nhạc, bảng điều khiển, Bộ trộn, khay hệ thống và thông báo cập nhật. Để trống để khôi phục mặc định `Kenamic`.
 - **Pomodoro** chạy chu kỳ 25 phút tập trung và 5 phút nghỉ, nghỉ 15 phút sau mỗi bốn phiên. Bấm đồng hồ trên Island để tạm dừng, chuyển giai đoạn hoặc đặt lại. Thoát ứng dụng sẽ dừng phiên.
 - **Clipboard** mặc định tắt. Bật để lưu tối đa 20 mục văn bản và ảnh mới trong RAM trong 30 phút. Bấm một mục để sao chép lại. Tránh bật trong lúc sao chép thông tin nhạy cảm vì không thể nhận diện mọi mật khẩu. Tắt lịch sử hoặc đóng Kenamic sẽ xóa danh sách riêng của Kenamic. Thao tác này không xóa Clipboard Windows.
@@ -139,9 +142,9 @@ Trình gỡ xóa tệp ứng dụng và các lối tắt của bản ZIP. Cài �
 - `python tests/idle_card.py` kiểm tra bảng chờ và các nút điều khiển nhạc.
 - `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.
 - `python tests/panel.py` kiểm tra các nút, danh sách đầu ra và chọn lại liên kết với Clipboard mô phỏng.
-- `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của bốn nền.
+- `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của tám nền.
 - `python tests/features.py` kiểm tra công tắc phụ đề thời gian thực, menu chuột phải Fluent, thao tác kéo, hẹn giờ, bảng âm lượng và đĩa xoay với dữ liệu kiểm thử.
-- `python tests/seasons.py` dựng ảnh bốn mùa Hà Nội.
+- `python tests/seasons.py` dựng ảnh tám nền Việt Nam.
 - `node tests/captions.cjs` kiểm tra cách chọn dòng và tiêu đề dự phòng với dữ liệu mô phỏng.
 - `python tests/check.py` dựng ảnh xem thử, biểu tượng, kiểm tra bố cục trên màn hình chính khi Taskbar hiện.
 - `python tests/session.py` tạo phiên Windows thử không âm thanh và kiểm tra cổng phụ đề khi Kenamic đang chạy. Cần ba gói winrt-Windows.Media.Playback, winrt-Windows.Media.Core và winrt-Windows.Storage trong tests/.lib.

@@ -12,7 +12,7 @@ from hardware import Hardware,battery_for
 from alerts import History,Downloads,Zalo
 from extras import anchor
 import wincom
-from scenes import R,P,font,icon_font,metrics,label,color,spot
+from scenes import THEMES,R,P,font,icon_font,metrics,label,color,spot
 from updater import Updates,UpdatePage
 from air import AirService,AirPage,LocationConsentOverlay,aqi_meta
 
@@ -332,7 +332,7 @@ class Hub(QObject):
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(P(cx,h/2),12+8*t,12+8*t)
 
-from panel_ui import Backdrop,Tabs,Page,Toggle,Output,Light,Action,BrandButton,RenameOverlay,move_to
+from panel_ui import WallpaperPicker,Backdrop,Tabs,Page,Toggle,Output,Light,Action,BrandButton,RenameOverlay,move_to
 
 class Panel(QDialog):
     def __init__(self,hub):
@@ -351,8 +351,8 @@ class Panel(QDialog):
         dev=Page(self,0)
         self.out=Output(dev)
         self.out.activated.connect(self.output)
-        self.mic=Action(dev,(1,67,177,65),"Micro",self.change_mic,0xe720,"mic")
-        self.mix=Action(dev,(183,67,182,65),"Bộ trộn",self.mixer,0xe9e9)
+        self.mic=Action(dev,(1,56,180,55),"Micro",self.change_mic,0xe720,"mic")
+        self.mix=Action(dev,(183,56,182,55),"Bộ trộn",self.mixer,0xe9e9)
         self.mix.setToolTip("Âm lượng từng ứng dụng")
         self.light=Light(dev)
         self.debounce=QTimer(self)
@@ -360,8 +360,10 @@ class Panel(QDialog):
         self.pending_light=None
         self.debounce.timeout.connect(self.apply_light)
         self.light.valueChanged.connect(self.light_changed)
-        self.path=Action(dev,(0,222,366,57),"Thư mục tải",self.folder,0xe896)
-        self.zalo=Toggle(dev,279,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd,height=57)
+        self.wallpaper=Action(dev,(0,175,366,54),"Hình nền",self.open_gallery,0xeb9f,tint="icon_purple")
+        self.wallpaper.detail=THEMES[hub.bar.theme].title
+        self.path=Action(dev,(0,229,366,54),"Thư mục tải",self.folder,0xe896)
+        self.zalo=Toggle(dev,283,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd,height=54)
         self.air_page=AirPage(self)
         focus=Page(self,2)
         self.play=Action(focus,(109,226,148,43),"Bắt đầu",self.toggle,0xe768,"primary")
@@ -391,6 +393,7 @@ class Panel(QDialog):
         self.refresh_list()
         self.last_out=None
         self.update_page=UpdatePage(self)
+        self.gallery=WallpaperPicker(self)
         self.consent_overlay=LocationConsentOverlay(self)
         self.rename_overlay=RenameOverlay(self)
         self.apply_styles()
@@ -422,7 +425,24 @@ class Panel(QDialog):
             self.clear_btn.setStyleSheet("""QPushButton{background:#2e242d;color:#ffb3b6;border-radius:9px;font:600 12px 'Segoe UI';}
                  QPushButton:hover{background:#523039;}""")
 
+    def open_gallery(self):
+        self.pages.hide()
+        self.strip.hide()
+        self.gallery.tab(0)
+        self.gallery.refresh()
+        self.gallery.show()
+        self.gallery.back.setFocus()
+
+    def close_gallery(self):
+        if not self.gallery.isHidden():
+            self.hub.bar.preview_wallpaper(None)
+            self.gallery.hide()
+            self.strip.show()
+            self.pages.show()
+            self.wallpaper.setFocus()
+
     def tab(self,i):
+        self.close_gallery()
         if self.rename_overlay.isVisible():
             self.rename_overlay.hide()
         if self.consent_overlay.isVisible():
@@ -451,6 +471,9 @@ class Panel(QDialog):
         self.update_page.refresh()
 
     def refresh_theme(self):
+        self.wallpaper.detail=THEMES[self.hub.bar.theme].title
+        self.wallpaper.update()
+        self.gallery.refresh()
         self.backdrop.season=None
         self.backdrop.update()
         self.apply_styles()
@@ -596,6 +619,9 @@ class Panel(QDialog):
         if self.consent_overlay.isVisible():
             self.consent_overlay.hide()
             return
+        if self.gallery.isVisible():
+            self.close_gallery()
+            return
         super().reject()
 
     def showEvent(self,e):
@@ -605,6 +631,7 @@ class Panel(QDialog):
         self.hub._sync_timer()
 
     def hideEvent(self,e):
+        self.close_gallery()
         if self.rename_overlay.isVisible():
             self.rename_overlay.hide()
         if self.consent_overlay.isVisible():

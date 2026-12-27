@@ -1,13 +1,12 @@
-"""Seasonal quick panel. Native Qt controls retain keyboard and screen-reader support."""
+"""Kenamic quick panel. Native Qt controls retain keyboard and screen-reader support."""
 from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
 from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
     QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
-from scenes import R,P,rounded,font,icon_font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME,LIGHT_ACCENTS
+from scenes import R,P,rounded,font,icon_font,label,color,dissolved_panorama,gradient,spot,THEMES,APP_NAME,LIGHT_ACCENTS,ACCENTS,thumbnail
 
 WHITE="#f8f9ff"
 SOFT="#b1bdcd"
-ACCENTS=("#ffc4d9","#81e5dd","#ffcc92","#a7ccff")
 
 def is_light(w):
     win=w.window() if w is not None else None
@@ -209,7 +208,9 @@ class Action(QPushButton):
         else:
             if active:
                 box(p,R(1,1,w-2,h-2),10,c_pal["press"] if self.isDown() else c_pal["hover"])
-            icon_ink=accent if self.tint=="accent" else (self.tint or (c_pal["icon_amber"] if self.detail else c_pal["icon_purple"]))
+            icon_ink=accent if self.tint=="accent" else c_pal.get(self.tint,self.tint)
+            if not icon_ink:
+                icon_ink=c_pal["icon_amber"] if self.detail else c_pal["icon_purple"]
             glyph(p,self.icon_id,24,h/2,17,icon_ink)
             label(p,R(47,0,w-80,h),self.text(),14,550,c_pal["ink"])
             if self.detail:
@@ -329,18 +330,19 @@ class RenameOverlay(QWidget):
         super().mousePressEvent(e)
 
 class Tabs(QWidget):
-    def __init__(self,owner):
+    def __init__(self,owner,names=("Tổng quan","Không khí","Pomodoro","Clipboard","Cập nhật"),rect=(16,86,366,38)):
         super().__init__(owner)
-        self.setGeometry(16,86,366,38)
+        self.setGeometry(*rect)
+        self.step=(self.width()-6)/len(names)
         self.pos_anim=0.
         self.motion=tween(self)
         self.buttons=[]
-        for i,name in enumerate(("Thiết bị","Không khí","Pomodoro","Clipboard","Cập nhật")):
+        for i,name in enumerate(names):
             button=QPushButton(name,self)
             button.setCheckable(True)
             init(button,name)
             button.setFocusPolicy(Qt.TabFocus)
-            button.setGeometry(3+72*i,3,72,32)
+            button.setGeometry(3+round(self.step*i),3,round(self.step),32)
             button.clicked.connect(lambda checked=False,i=i:owner.tab(i))
             self.buttons.append(button)
         self.refresh_theme()
@@ -360,9 +362,9 @@ class Tabs(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         c_pal=pal(is_light(self))
-        box(p,R(0,0,366,38),10,c_pal["tab_bg"])
-        x=3+72*self.pos_anim
-        box(p,R(x+.5,3.5,71,31),7,c_pal["tab_pill"],c_pal["tab_pill_border"])
+        box(p,R(0,0,self.width(),38),10,c_pal["tab_bg"])
+        x=3+self.step*self.pos_anim
+        box(p,R(x+.5,3.5,self.step-1,31),7,c_pal["tab_pill"],c_pal["tab_pill_border"])
         p.end()
 
 class Toggle(QCheckBox):
@@ -397,10 +399,107 @@ class Toggle(QCheckBox):
         box(p,R(x+2+18*self.pos_anim,cy-9,18,18),9,c_pal["knob"])
         p.end()
 
+class WallpaperTile(QPushButton):
+    def __init__(self,owner,index):
+        super().__init__(owner)
+        self.index=index
+        self.bar=owner.bar
+        self.setCheckable(True)
+        scene=THEMES[index]
+        init(self,scene.title+" · "+scene.subtitle)
+        self.clicked.connect(lambda:self.bar.choose(index))
+
+    def enterEvent(self,e):
+        super().enterEvent(e)
+        self.bar.preview_wallpaper(self.index)
+
+    def leaveEvent(self,e):
+        super().leaveEvent(e)
+        if self.bar.preview==self.index:
+            self.bar.preview_wallpaper(None)
+
+    def paintEvent(self,e):
+        p=painter(self)
+        c=pal(is_light(self))
+        scene=THEMES[self.index]
+        selected=self.isChecked()
+        if selected or hover(self):
+            box(p,R(1,1,181,67),10,color(c["icon_blue"],.12) if selected else c["hover"],
+                c["icon_blue"] if self.hasFocus() else None)
+        p.save()
+        p.setClipPath(rounded(R(10,12,49,44),7))
+        p.drawPixmap(R(10,12,49,44),thumbnail(self.index),R(0,0,98,88))
+        p.restore()
+        label(p,R(68,14,111,21),scene.title,13,600,c["ink"])
+        label(p,R(68,35,111,18),scene.subtitle,12,450,c["soft"])
+        if selected:
+            box(p,R(46,44,17,17),8.5,c["icon_blue"],c["surface"])
+            glyph(p,0xe73e,54.5,52.5,10,c["primary_ink"])
+        p.end()
+
+class WallpaperPicker(QWidget):
+    def __init__(self,panel):
+        super().__init__(panel)
+        self.bar=panel.hub.bar
+        self.setGeometry(16,86,366,387)
+        self.back=QPushButton("  ←  Hình nền",self)
+        init(self.back,"Quay lại Tổng quan")
+        self.back.setGeometry(0,0,100,38)
+        self.back.clicked.connect(panel.close_gallery)
+        self.filters=Tabs(self,("Tất cả","Địa danh","Đời sống"),(106,0,260,38))
+        self.tiles=[WallpaperTile(self,i) for i in range(len(THEMES))]
+        self.daily=Toggle(self,340,"Tự đổi nền mỗi ngày",self.bar.daily,self.bar.set_daily,0xe895)
+        self.tab(0)
+        self.refresh()
+        self.hide()
+
+    def tab(self,index):
+        self.bar.preview_wallpaper(None)
+        for i,b in enumerate(self.filters.buttons):
+            b.setChecked(i==index)
+        move_to(self.filters,index)
+        count=0
+        for tile in self.tiles:
+            visible=index==0 or (index==1 and tile.index<5) or (index==2 and tile.index>=5)
+            tile.setVisible(visible)
+            if visible:
+                tile.setGeometry(183*(count%2),50+69*(count//2),183,69)
+                count+=1
+        self.count=count
+        self.daily.move(0,64+69*((count+1)//2))
+        self.update()
+
+    def refresh(self):
+        c=pal(is_light(self))
+        self.back.setStyleSheet("QPushButton{border:none;text-align:left;border-radius:9px;"
+            "font:600 14px 'Segoe UI';color:"+c["ink"]+";background:transparent;}"
+            "QPushButton:hover,QPushButton:focus{background:"+c["soft_btn"].name(QColor.HexArgb)+";}")
+        self.filters.refresh_theme()
+        for tile in self.tiles:
+            tile.setChecked(tile.index==self.bar.theme)
+            tile.update()
+        self.daily.setChecked(self.bar.daily)
+        self.daily.update()
+        self.update()
+
+    def paintEvent(self,e):
+        p=painter(self)
+        c=pal(is_light(self))
+        rows=(self.count+1)//2
+        for y,h in ((50,69*rows),(self.daily.y(),47)):
+            box(p,R(.5,y+.5,365,h-1),11,c["card"],c["card_border"])
+        for i in range(self.count):
+            x,y=(i%2)*183,50+(i//2)*69
+            if i%2:
+                p.fillRect(R(x,y+13,1,43),c["divider"])
+            if i>=2:
+                p.fillRect(R(x+10,y,163,1),c["divider"])
+        p.end()
+
 class Output(QComboBox):
     def __init__(self,parent):
         super().__init__(parent)
-        self.setGeometry(0,0,366,66)
+        self.setGeometry(0,0,366,56)
         init(self,"Thiết bị phát")
         self.setView(QListView())
         self.refresh_theme()
@@ -432,7 +531,7 @@ class Output(QComboBox):
 class Light(QSlider):
     def __init__(self,parent):
         super().__init__(Qt.Horizontal,parent)
-        self.setGeometry(0,152,366,52)
+        self.setGeometry(0,121,366,44)
         self.setRange(1,100)
         init(self,"Độ sáng màn hình")
         self.setToolTip("Độ sáng màn hình")
@@ -489,11 +588,11 @@ class Page(QWidget):
         c_pal=pal(light)
         accent=accent_for(self)
         if self.page==0:
-            for y,h in [(0,134),(222,114)]:
+            for y,h in [(0,111),(175,162)]:
                 box(p,R(0,y,366,h),11,c_pal["card"],c_pal["card_border"])
-            for y in (66,279):
+            for y in (56,229,283):
                 p.fillRect(R(46,y,305,.85),c_pal["divider"])
-            p.fillRect(R(180,79,1,40),c_pal["divider"])
+            p.fillRect(R(182,66,1,35),c_pal["divider"])
         elif self.page==2:
             f=self.panel.hub.focus
             spot(p,183,111,102,accent,.09)
@@ -533,7 +632,7 @@ class Backdrop(QWidget):
 
     def paintEvent(self,event):
         p=painter(self)
-        theme=self.panel.hub.bar.theme
+        theme=self.panel.hub.bar.display_theme
         light=is_light(self)
         c_pal=pal(light)
         edge=rounded(R(.5,.5,397,488),12)
@@ -550,8 +649,7 @@ class Backdrop(QWidget):
             q.end()
             self.season=(theme,ratio,light)
         p.drawPixmap(0,0,self.cached)
-        caption=THEMES[theme][0].split(" · ")
-        label(p,R(145,44,179,21),caption[1]+"  ·  "+caption[0],12,500,c_pal["soft"])
+        label(p,R(145,45,153,20),THEMES[theme].title,12,500,c_pal["soft"])
         if self.level is not None:
             label(p,R(251,24,60,32),str(self.level)+"%",13,600,c_pal["ink"],True)
             x,y=305,33

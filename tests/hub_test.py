@@ -101,7 +101,7 @@ for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
     b.light=light_mode
     b.cache_id=None
     for docked,size in ((True,(216,47)),(True,(304,47)),(False,(188,38)),(False,(274,38))):
-        for i in range(4):
+        for i in range(len(THEMES)):
             b.theme=i
             b.docked=docked
             b.resize(*size)
@@ -119,7 +119,7 @@ for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
             for x in range(round(89*dpr),round(end_x*dpr)):
                 delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
                 assert delta<4,(light_mode,docked,i,x,delta)
-print("All four backgrounds passed seam check (docked & floating, dark & light)")
+print("All eight backgrounds passed seam check (docked & floating, dark & light)")
 for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
     b.light=light_mode
     b.docked=True

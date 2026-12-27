@@ -1,5 +1,4 @@
 """Controls for local audio sessions, placement and sleep."""
-from datetime import date
 from time import monotonic
 import math
 from PySide6.QtCore import Qt,QPoint,QRect,QTimer
@@ -7,7 +6,7 @@ from PySide6.QtGui import QColor,QPen,QPixmap,QCursor,QLinearGradient
 from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QHBoxLayout,QVBoxLayout,
     QLabel,QPushButton,QSlider,QWidget,QScrollArea)
 import wincom
-from scenes import R,P,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME,LIGHT_ACCENTS
+from scenes import R,P,rounded,font,label,color,dissolved_panorama,gradient,spot,THEMES,APP_NAME,LIGHT_ACCENTS
 from desktop import on_top
 from panel_ui import WHITE,SOFT,ACCENTS,painter,box,glyph,hover,init,Action,theme_of,is_light,accent_for,pal
 
@@ -165,7 +164,7 @@ class Mixer(QDialog):
         self.setAccessibleName(title)
 
     def theme_index(self):
-        return self.bar.theme if self.bar is not None else ((date.today().month-2)%12)//3
+        return self.bar.theme if self.bar is not None else 0
 
     def refresh_theme(self):
         light=is_light(self)
@@ -285,8 +284,7 @@ class Mixer(QDialog):
         elif self.count>0:
             label(p,foot_rect,f"{self.count} ứng dụng  ·  Bấm loa để tắt tiếng",12,450,c_pal["soft"])
         else:
-            caption=THEMES[theme][0].split(" · ")
-            label(p,foot_rect,f"{caption[1]}  ·  {caption[0]}  ·  Đầu ra mặc định",12,450,c_pal["soft"])
+            label(p,foot_rect,f"{THEMES[theme].title}  ·  Đầu ra mặc định",12,450,c_pal["soft"])
         p.setClipping(False)
         p.setPen(QPen(c_pal["border"],1))
         p.setBrush(Qt.NoBrush)
@@ -411,19 +409,6 @@ class ContextMenu(QWidget):
         y += 5
         divs.append(y)
         y += 6
-        theme_header_y = y
-        y += 22
-        swatch_y = y
-        swatches = []
-        for i in range(4):
-            cx = 28 + i * 30
-            cy = swatch_y + 17
-            r = R(cx - 14, swatch_y + 3, 28, 28)
-            swatches.append((i, cx, cy, r))
-            hit[f"theme_{i}"] = r
-        auto_pill = R(142, swatch_y + 3, 136, 28)
-        hit["theme_auto"] = auto_pill
-        y += 38
         auto_color_rect = R(10, y, 276, 36)
         hit["auto_color"] = auto_color_rect
         y += 36
@@ -477,9 +462,6 @@ class ContextMenu(QWidget):
             "height": height,
             "divs": divs,
             "hub": hub_rect,
-            "theme_header_y": theme_header_y,
-            "swatches": swatches,
-            "auto_pill": auto_pill,
             "auto_color": auto_color_rect,
             "sleep_y": sleep_y,
             "sleep_secs": secs,
@@ -579,46 +561,6 @@ class ContextMenu(QWidget):
         p.drawText(R(188, hub_r.top(), 73, hub_r.height()), Qt.AlignVCenter | Qt.AlignRight, "5 thẻ")
         glyph(p, 0xe76c, 273, hub_r.center().y(), 10.5, c_pal["soft"])
 
-        # 2. Nền Hà Nội · <Mùa>
-        season_short, landmark = THEMES[theme][0].split(" · ")
-        thy = info["theme_header_y"]
-        label(p, R(18, thy, 142, 18), f"NỀN HÀ NỘI · {season_short.upper()}", 10.5, 650, c_pal["soft"])
-        p.setFont(font(10.5, 500))
-        p.setPen(color(c_pal["soft"], 0.78))
-        p.drawText(R(160, thy, 118, 18), Qt.AlignVCenter | Qt.AlignRight, landmark)
-
-        ring_base = "#141923" if light else WHITE
-        for i, cx, cy, _ in info["swatches"]:
-            key = f"theme_{i}"
-            g = QLinearGradient(cx - 7, cy - 7, cx + 7, cy + 7)
-            g.setColorAt(0, QColor(THEMES[i][1]))
-            g.setColorAt(1, QColor(THEMES[i][3]))
-            p.setPen(Qt.NoPen)
-            p.setBrush(g)
-            p.drawEllipse(P(cx, cy), 9.5, 9.5)
-            if not b.seasonal and b.theme == i:
-                p.setPen(QPen(color(ring_base, 0.92 if light else 0.98), 1.6))
-                p.setBrush(Qt.NoBrush)
-                p.drawEllipse(P(cx, cy), 12.5, 12.5)
-            elif self.hover == key:
-                p.setPen(QPen(color(ring_base, 0.55 if light else 0.65), 1.25))
-                p.setBrush(Qt.NoBrush)
-                p.drawEllipse(P(cx, cy), 12.5, 12.5)
-            elif b.seasonal and b.theme == i:
-                p.setPen(QPen(color(ring_base, 0.36 if light else 0.42), 1.2))
-                p.setBrush(Qt.NoBrush)
-                p.drawEllipse(P(cx, cy), 12.5, 12.5)
-
-        ap = info["auto_pill"]
-        if b.seasonal:
-            fill = color(accent, 0.20 if self.pressed == "theme_auto" else (0.17 if self.hover == "theme_auto" else 0.14 if light else 0.18))
-            box(p, ap, 14, fill, color(accent, 0.50))
-            label(p, ap, "Tự động theo mùa", 11.5, 600, accent, True)
-        else:
-            fill = c_pal["press"] if self.pressed == "theme_auto" else (c_pal["soft_btn_hover"] if self.hover == "theme_auto" else c_pal["hover"])
-            box(p, ap, 14, fill, c_pal["card_border"] if light else color(WHITE, 0.10))
-            label(p, ap, "Tự động theo mùa", 11.5, 500, color(c_pal["ink"], 0.86), True)
-
         ac_r = info["auto_color"]
         if self.hover == "auto_color":
             box(p, ac_r, 9, c_pal["press"] if self.pressed == "auto_color" else c_pal["hover"])
@@ -683,12 +625,6 @@ class ContextMenu(QWidget):
         if key == "hub":
             self.close()
             QTimer.singleShot(0, lambda: b.hub.show(0))
-        elif key == "theme_auto":
-            b.choose(-1)
-            self.update()
-        elif key.startswith("theme_"):
-            b.choose(int(key.split("_")[1]))
-            self.update()
         elif key == "auto_color":
             b.set_color(not b.auto_color)
             self.update()

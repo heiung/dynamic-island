@@ -128,8 +128,9 @@ else:
     b.settings.setValue("location_consent","deny")
     assert b.settings.value("history",False,type=bool)
     b.hub.panel=Panel(b.hub)
-    for i in range(4):
+    for i in range(len(island.THEMES)):
         b.theme=i
+        assert not island.illustration(i).isNull()
         assert not b.grab().isNull()
         b.card.amount=1
         assert not b.card.grab().isNull()

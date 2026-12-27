@@ -202,7 +202,7 @@ def test_signed(td):
     core.unpack(body, td/"unpacked-native", native=True)
     assert not (td/"unpacked-native/runtime").exists() and not (td/"unpacked-native/.deps").exists()
     assert not (td/"unpacked-native/licenses/package-files.txt").exists()
-    for name in ("island.py", "update_core.py", "air_secret.py", "licenses/windows.lock", "extension/manifest.json"):
+    for name in ("island.py", "update_core.py", "wallpaper_data.py", "air_secret.py", "licenses/windows.lock", "extension/manifest.json"):
         assert (td/"unpacked-native"/name).is_file(), name
     for name in ("wincom.py", "uninstall.py", "Kenamic.ico", "licenses/package-files.txt", "air_secret.py"):
         assert (td/"unpacked"/name).is_file()

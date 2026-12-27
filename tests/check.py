@@ -15,14 +15,14 @@ b.dock.stopping=True
 assert b.room>0 and b.geometry().x()==0
 b.hide()
 def preview():
-    pic=QPixmap(960,540)
+    pic=QPixmap(960,800)
     pic.fill(QColor("#19191c"))
     p=QPainter(pic)
     smooth(p)
     b.card.amount=1
     b.phase=4
     b.power=.3
-    for i in range(4):
+    for i in range(len(THEMES)):
         b.theme=i
         for j in range(2):
             b.track=Track("Cánh chim ngang trời", "Kenamic Studio","",True,89,217,1,now(),b"",True,True,True) if j else Track()
@@ -33,9 +33,9 @@ def preview():
             p.translate(22+480*j,20+i*65)
             b.draw(p)
             p.restore()
-            if i==3:
+            if i==len(THEMES)-1:
                 p.save()
-                p.translate(22+480*j,310)
+                p.translate(22+480*j,570)
                 b.card.draw(p)
                 p.restore()
     p.end()

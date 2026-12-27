@@ -10,7 +10,8 @@ dist/
 /branding/
 *.py[cod]
 *.png
-!assets/hanoi.png
+!assets/vietnam.png
+!assets/scenes/*.png
 !assets/logo.png
 !assets/cover.png
 *.ico

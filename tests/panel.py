@@ -10,6 +10,10 @@ app=QApplication([])
 b=Island()
 folder=QTemporaryDir()
 b.settings=QSettings(folder.path()+"/settings.ini",QSettings.IniFormat)
+b.settings.setValue("seasonal",True)
+b.settings.setValue("theme",3)
+b.load_wallpaper()
+assert b.theme==0 and not b.daily
 b.theme=3
 h=b.hub
 h.data={"outputs":{"a":"Speaker","b":"Bluetooth Headphones"},"default":"a","power":(75,False),"brightness":40,"mute":False}
@@ -55,6 +59,35 @@ click(a.consent_overlay.deny_btn)
 assert not a.consent_overlay.isVisible() and b.settings.value("location_consent")=="deny"
 click(a.tabs[0])
 assert a.pages.currentIndex()==0
+assert a.tabs[0].text()=="Tổng quan"
+click(a.wallpaper)
+assert a.gallery.isVisible() and not a.pages.isVisible()
+g=a.gallery
+click(g.filters.buttons[1])
+assert g.count==5
+click(g.filters.buttons[2])
+assert g.count==3
+b.preview_wallpaper(5)
+assert b.display_theme==5 and b.theme==3 and not b.settings.contains("wallpaper")
+b.preview_wallpaper(None)
+assert b.display_theme==3
+click(g.tiles[7])
+assert b.theme==7 and b.settings.value("wallpaper")=="banh-dua"
+click(g.daily)
+assert b.daily
+day=b.theme_day
+b.refresh_day(day+1)
+assert b.theme==0
+b.load_wallpaper()
+assert b.theme==7 and b.daily
+click(g.daily)
+assert not b.daily
+click(g.back)
+assert a.pages.isVisible() and a.wallpaper.detail=="Banh đũa" and b.preview is None
+click(a.wallpaper)
+assert g.count==8
+QTest.keyClick(g.back,Qt.Key_Escape)
+assert a.isVisible() and not g.isVisible()
 click(a.mic)
 assert h.hardware.requests.get_nowait()==("mic",True)
 click(a.zalo)
@@ -92,7 +125,7 @@ QTest.keyClick(a.out.view(),Qt.Key_Return)
 QTest.qWait(100)
 assert a.out.currentIndex()==1
 assert h.hardware.requests.get_nowait()==("output","b")
-for i in range(4):
+for i in range(len(THEMES)):
     b.theme=i
     a.sync()
     a.grab()
@@ -109,4 +142,4 @@ click(a.tabs[0])
 assert not a.tabs[1].hasFocus()
 click(a.close_btn)
 assert not a.isVisible()
-print("All panel controls and four season headers OK")
+print("All panel controls and eight scene headers OK")

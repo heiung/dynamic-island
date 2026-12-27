@@ -10,6 +10,7 @@ import psutil  # benchmark host only, never loaded by the measured process
 # session manager enumerate real sessions but report none to Kenamic.
 PROBE = """
 from island import *
+import json
 import media
 from hub import Panel
 
@@ -25,6 +26,7 @@ class MeasuredIsland(Island):
         frames.append((start,now()-start))
 
 if sys.argv[1]=='idle':
+    media.PORT=0  # Avoid competing with a running Kenamic for browser captions.
     Real=media.Manager
     class Empty:
         @classmethod

@@ -14,7 +14,7 @@ tmp=QTemporaryDir()
 folder=Path(tmp.path())
 b.settings=QSettings(str(folder/'test.ini'),QSettings.IniFormat)
 b.floating=False
-b.seasonal=False
+b.daily=False
 b.auto_color=True
 b.theme=0
 tr=Track("Test","Local","Browser",False,10.55,50)
@@ -134,7 +134,7 @@ b.hub.air.cache_path=folder/"air_cache.json"
 b.hub.air.deny_consent()
 b.floating=False
 b.docked=True
-b.seasonal=False
+b.daily=False
 b.theme=0
 b.auto_color=True
 b.captions=True
@@ -144,13 +144,9 @@ b.menu()
 cm=b.context_menu
 QTest.qWait(30)
 assert cm.isVisible() and QApplication.activePopupWidget() is cm
-assert "dock" not in cm.hit and cm.height()==418,cm.size()
+assert "dock" not in cm.hit and cm.height()==358,cm.size()
 assert not cm.grab().isNull()
-# Live theme & auto-season switch without closing.
-cm.trigger("theme_2")
-assert b.theme==2 and not b.seasonal and cm.isVisible()
-cm.trigger("theme_auto")
-assert b.seasonal and cm.isVisible()
+assert not any(k.startswith("theme_") for k in cm.hit)
 # Live quick toggles without closing.
 cm.trigger("auto_color")
 assert b.auto_color is False and cm.isVisible()
@@ -182,12 +178,12 @@ assert b.sleep.remaining()==0 and "sleep_15" in cm.hit and cm.isVisible()
 # Escape closes popup.
 QTest.keyClick(cm,Qt.Key_Escape)
 assert not cm.isVisible()
-# Floating mode adds the contextual dock row (height == 465).
+# Floating mode adds the contextual dock row (height == 405).
 b.floating=True
 b.docked=False
 b.menu()
 QTest.qWait(30)
-assert cm.isVisible() and "dock" in cm.hit and cm.height()==465,cm.size()
+assert cm.isVisible() and "dock" in cm.hit and cm.height()==405,cm.size()
 assert not cm.grab().isNull()
 cm.trigger("dock")
 assert not cm.isVisible() and not b.floating and b.docked and b.x()==0

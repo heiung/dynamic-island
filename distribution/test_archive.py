@@ -2,10 +2,11 @@ from pathlib import Path
 import tempfile, sys, zipfile, subprocess, os, shutil, hashlib
 here=Path(__file__).resolve().parent
 root=here.parent
-archive=root/"dist/Kenamic-Windows11-x64.zip"
+archive=Path(os.environ.get("KENAMIC_DIST",root/"dist"))/"Kenamic-Windows11-x64.zip"
 with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cài Kenamic ") as folder:
     base=Path(folder).resolve()
     assert z.testzip() is None
+    assert "Kenamic/wallpaper_data.py" in z.namelist()
     names=z.namelist()
     def check_text(name, path):
         # Git can check out the same text with LF or CRLF on different Windows machines.

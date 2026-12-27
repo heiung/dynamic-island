@@ -13,7 +13,7 @@ bar = SimpleNamespace(brand="Kenamic", hub=SimpleNamespace(air=air), track=Track
 card = Card(bar)
 card.amount = 1
 reading = SimpleNamespace(temp=27, humidity=74, icon="02d", aqius=68, city="Hà Nội")
-out = layer(920, 828, 1.25)
+out = layer(920, 12+204*len(THEMES), 1.25)
 out.fill(QColor("#101217"))
 p = QPainter(out)
 try:
@@ -29,9 +29,7 @@ try:
                     p.restore()
                 else:
                     card.grab()
-                assert set(card.hit) == {"0", "1", "2", "3"} | ({"air"} if column else set())
-                for i in range(4):
-                    assert card.item(P(292+39*i, 162)) == str(i)
+                assert set(card.hit) == ({"air"} if column else set())
                 for x in (260, 369):
                     assert card.item(P(x, 108)) == ("air" if column else "")
     bar.track = Track("Title", "Artist", "", True, 89, 217, 1, now(), b"", True, True, True)
@@ -89,4 +87,33 @@ assert not pill.draw_idle(None)
 pill.brand = pill.line = "Kenamic"
 pill.track = bar.track
 assert not pill.draw_idle(None)
-print("Pixel comparison with full redraws passed for all four seasons")
+print("Pixel comparison with full redraws passed for all eight scenes")
+
+# A fixed clock and playback position isolate scene motion from the transport.
+from unittest.mock import patch
+from datetime import datetime
+bar.track = Track("Demo", "Kenamic", "", True, 80, 217, 1, 0, b"", True, True, True)
+bar.light = False
+pill.docked = False
+pill.resize(334,38)
+pill.track = bar.track
+pill.line = "Demo"
+pill.changed = now()-2
+with patch("scenes.datetime") as clock:
+    clock.now.return_value = datetime(2026,1,1,10,15)
+    for bar.theme in range(len(THEMES)):
+        pill.theme = bar.theme
+        for reduce in (True,False):
+            bar.reduce = pill.reduce = reduce
+            bar.phase = pill.phase = .1
+            a = card.grab().toImage()
+            small = snapshot(pill.draw).copy(0,0,round(52*pill.devicePixelRatioF()),round(38*pill.devicePixelRatioF()))
+            bar.phase = pill.phase = 1.35
+            assert (card.grab().toImage()==a)==reduce, (bar.theme,reduce)
+            assert (snapshot(pill.draw).copy(small.rect())==small)==reduce, (bar.theme,reduce)
+    bar.theme=3
+    bar.reduce=True
+    first=card.grab().toImage()
+    clock.now.return_value = datetime(2026,1,1,11,30)
+    assert card.grab().toImage()!=first
+print("Wallpaper animation, reduced motion and market clock OK")

@@ -4,11 +4,11 @@ import os, sys, shutil, zipfile, tempfile
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
-OUT=ROOT/"dist"
+OUT=Path(os.environ.get("KENAMIC_DIST",ROOT/"dist"))
 PY=Path(sys.base_prefix)
 DEPS=ROOT/".deps"
 assert sys.version_info[:2]==(3,14) and sys.maxsize>2**32
-OUT.mkdir(exist_ok=True)
+OUT.mkdir(parents=True,exist_ok=True)
 stage=Path(tempfile.mkdtemp(dir=OUT,prefix="pack-"))
 app=stage/"Kenamic"
 print(stage,flush=True)
@@ -72,6 +72,25 @@ for path in DEPS.rglob("*"):
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
              "hardware.py","hub.py","panel_ui.py","air.py","wincom.py","windows_http.py","requirements.txt"):
     copy(ROOT/name,app/name)
+# Older native and ZIP updaters both accept top-level Python resources.
+# Let Qt encode the gallery once, so installs need neither loose assets nor a new codec.
+sys.path[:0]=[str(ROOT),str(DEPS)]
+from PySide6.QtCore import QBuffer, QIODevice, Qt
+from PySide6.QtGui import QImage
+from scenes import THEMES
+resources={}
+for scene in THEMES:
+    image=QImage(str(ROOT/"assets"/"scenes"/(scene.key+".png")))
+    if image.isNull():
+        raise ValueError(f"Missing wallpaper: {scene.key}")
+    image=image.scaled(880,384,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
+    buffer=QBuffer()
+    buffer.open(QIODevice.WriteOnly)
+    if not image.save(buffer,"WEBP",94):
+        raise ValueError(f"Failed to encode {scene.key}")
+    resources[scene.key]=bytes(buffer.data().toBase64())
+text(app/"wallpaper_data.py","IMAGES = "+repr(resources)+"\n")
+
 iqair_key=os.environ.get("IQAIR_API_KEY","").strip()
 if not iqair_key and (ROOT/".iqair_key").is_file():
     iqair_key=(ROOT/".iqair_key").read_text(encoding="utf-8").strip()
@@ -96,7 +115,7 @@ Qt for Python source https://code.qt.io/cgit/pyside/pyside-setup.git/?h=v6.12.1
 Python 3.14.7 license is in runtime/LICENSE.txt.
 See .deps/*.dist-info for component metadata and licenses. See requirements.txt for versions.
 """)
-text(app/"defaults.ini","[General]\ntheme=1\nhistory=false\n")
+text(app/"defaults.ini","[General]\nwallpaper=khue-van-cac\nwallpaperDaily=false\nhistory=false\n")
 readme=(ROOT/"README.md").read_text(encoding="utf-8")
 text(app/"README.md","# Kenamic\n\n"+readme[readme.index("## Thời tiết"):readme.index("## Kiểm tra")])
 guide="Huong-dan-su-dung.txt"

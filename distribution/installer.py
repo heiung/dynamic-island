@@ -113,7 +113,7 @@ class Setup(QDialog):
         brand=QLabel("Kenamic",art)
         brand.setGeometry(200,20,170,36)
         brand.setStyleSheet("font:700 26px 'Segoe UI';color:white;")
-        sub=QLabel("Bốn mùa Hà Nội",art)
+        sub=QLabel("Sắc màu Việt Nam",art)
         sub.setGeometry(201,53,180,24)
         self.head=label("Cài đặt cho tài khoản này","head")
         self.note=label("Windows 11 x64  ·  Không cần cài thêm Python","sub")

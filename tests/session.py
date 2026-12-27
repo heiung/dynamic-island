@@ -48,7 +48,7 @@ async def main():
     updater.type=MediaPlaybackType.MUSIC
     updater.music_properties.title="Kenamic Test"
     updater.music_properties.artist="Local"
-    updater.thumbnail=RandomAccessStreamReference.create_from_file(await StorageFile.get_file_from_path_async(str(root/"assets/hanoi.png")))
+    updater.thumbnail=RandomAccessStreamReference.create_from_file(await StorageFile.get_file_from_path_async(str(root/"assets/vietnam.png")))
     updater.update()
     timeline=Timeline()
     timeline.position=timedelta(seconds=25)
