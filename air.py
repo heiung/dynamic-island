@@ -15,7 +15,7 @@ import urllib.request
 import os
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetricsF, QPen
+from PySide6.QtGui import QColor, QFontMetricsF, QPainterPath, QPen
 from PySide6.QtWidgets import QPushButton, QWidget
 
 from panel_ui import ACCENTS, SOFT, WHITE, Action, Page, box, glyph, hover, init, painter, theme_of
@@ -182,6 +182,60 @@ def draw_weather_icon(p, cx, cy, code="02d", size=24):
         p.setBrush(QColor("#e8f4ff"))
         for rx, ry in ((-4, 8.8), (0, 10.6), (4, 8.8)):
             p.drawEllipse(P(rx, ry), 1.25, 1.25)
+    p.restore()
+
+
+def draw_metric_icon(p, kind, cx, cy, ink):
+    """Crisp seasonal-accent vector icon for humidity, wind and pressure cards."""
+    p.save()
+    p.translate(cx, cy)
+    if kind == "humidity":
+        path = QPainterPath()
+        path.moveTo(0, -6.5)
+        path.cubicTo(4.2, -1.2, 5.2, 1.5, 5.2, 3.0)
+        path.cubicTo(5.2, 5.6, 2.9, 7.0, 0, 7.0)
+        path.cubicTo(-2.9, 7.0, -5.2, 5.6, -5.2, 3.0)
+        path.cubicTo(-5.2, 1.5, -4.2, -1.2, 0, -6.5)
+        path.closeSubpath()
+        p.setBrush(color(ink, 0.20))
+        p.setPen(QPen(color(ink, 0.95), 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPath(path)
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(color(ink, 0.65), 1.0, Qt.SolidLine, Qt.RoundCap))
+        p.drawArc(R(-2.8, 0.8, 5.6, 4.4), 195 * 16, 68 * 16)
+    elif kind == "wind":
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(color(ink, 0.95), 1.45, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        w1 = QPainterPath()
+        w1.moveTo(-6.8, -1.8)
+        w1.lineTo(2.4, -1.8)
+        w1.cubicTo(5.2, -1.8, 5.5, -6.0, 2.8, -6.0)
+        w1.cubicTo(1.2, -6.0, 0.8, -4.8, 1.2, -4.2)
+        p.drawPath(w1)
+        w2 = QPainterPath()
+        w2.moveTo(-7.2, 1.4)
+        w2.lineTo(5.0, 1.4)
+        w2.cubicTo(7.4, 1.4, 7.6, 5.6, 4.8, 5.6)
+        w2.cubicTo(3.2, 5.6, 2.8, 4.4, 3.2, 3.8)
+        p.drawPath(w2)
+        p.drawLine(P(-5.2, 4.8), P(-0.8, 4.8))
+    elif kind == "pressure":
+        p.setBrush(color(ink, 0.14))
+        p.setPen(Qt.NoPen)
+        p.drawEllipse(P(0, 0), 6.2, 6.2)
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(color(ink, 0.95), 1.45, Qt.SolidLine, Qt.RoundCap))
+        p.drawArc(R(-6.2, -6.2, 12.4, 12.4), -40 * 16, 260 * 16)
+        for ang in (210, 150, 90, 30, -30):
+            rad = math.radians(ang)
+            p.drawLine(
+                P(4.0 * math.cos(rad), -4.0 * math.sin(rad)),
+                P(5.8 * math.cos(rad), -5.8 * math.sin(rad)),
+            )
+        p.drawLine(P(0, 0.2), P(3.0, -3.2))
+        p.setPen(Qt.NoPen)
+        p.setBrush(color(ink, 0.95))
+        p.drawEllipse(P(0, 0.2), 1.45, 1.45)
     p.restore()
 
 
@@ -552,8 +606,8 @@ class AirPage(Page):
                 self.action_btn.hide()
             else:
                 self.action_btn.icon_id = 0xe81d
-                self.action_btn.setText("Cho phép GPS")
-                self.action_btn.setAccessibleName("Cho phép GPS")
+                self.action_btn.setText("Cho phép")
+                self.action_btn.setAccessibleName("Cho phép")
                 self.action_btn.show()
         else:
             self.action_btn.hide()
@@ -624,21 +678,31 @@ class AirPage(Page):
             p.setPen(color(SOFT, 0.78))
             p.drawText(R(rx, bar_y + 13, 34, 15), align | Qt.AlignVCenter, txt)
 
-        # 3 metric mini-cards (198..278, h = 80)
+        # 3 metric mini-cards (198..278, h = 80) with seasonal-accent icons & large values
+        accent = ACCENTS[theme_of(self)]
         metrics = (
-            ("Độ ẩm", f"{r.humidity}%", "#79c8ff"),
-            ("Gió", f"{r.wind_kmh} km/h", "#81e5dd"),
-            ("Áp suất", f"{r.pressure} hPa", "#c59bff"),
+            ("humidity", "Độ ẩm", str(r.humidity), "%", 23, 15, color(WHITE, 0.82)),
+            ("wind", "Gió", f"{r.wind_kmh}", " km/h", 21, 12, color(SOFT, 0.90)),
+            ("pressure", "Áp suất", str(r.pressure), " hPa", 21, 12, color(SOFT, 0.90)),
         )
-        for i, (m_lbl, m_val, m_ink) in enumerate(metrics):
+        for i, (m_kind, m_lbl, m_num, m_unit, num_sz, unit_sz, unit_ink) in enumerate(metrics):
             mx = i * 125
             my = 198
             box(p, R(mx, my, 116, 80), 15, color(WHITE, 0.064))
-            label(p, R(mx + 12, my + 17, 92, 16), m_lbl, 11.5, 500, SOFT)
-            label(p, R(mx + 12, my + 39, 92, 24), m_val, 16.5, 650, WHITE)
-            p.setPen(Qt.NoPen)
-            p.setBrush(color(m_ink, 0.80))
-            p.drawEllipse(P(mx + 99, my + 25), 3.2, 3.2)
+            label(p, R(mx + 12, my + 14, 72, 18), m_lbl, 11.5, 500, SOFT)
+            draw_metric_icon(p, m_kind, mx + 96, my + 22, accent)
+            f_num = font(num_sz, 700)
+            f_unit = font(unit_sz, 600 if m_kind == "humidity" else 550)
+            if QFontMetricsF(f_num).horizontalAdvance(m_num) + QFontMetricsF(f_unit).horizontalAdvance(m_unit) > 94:
+                f_num = font(num_sz - 2, 700)
+            w_num = QFontMetricsF(f_num).horizontalAdvance(m_num)
+            base_y = my + 58
+            p.setFont(f_num)
+            p.setPen(QColor(WHITE))
+            p.drawText(P(mx + 12, base_y), m_num)
+            p.setFont(f_unit)
+            p.setPen(QColor(unit_ink))
+            p.drawText(P(mx + 12 + w_num, base_y), m_unit)
 
         # Sleek single-line GPS status bar (290..337, h = 47 — NO Refresh button, NO region picker)
         box(p, R(0, 290, 366, 47), 15, color(WHITE, 0.055))
@@ -724,11 +788,11 @@ class LocationConsentOverlay(QWidget):
     def __init__(self, panel):
         super().__init__(panel)
         self.panel = panel
-        self.card_rect = R(24, 122, 350, 260)
+        self.card_rect = R(24, 146, 350, 206)
         self.setGeometry(0, 0, 398, 489)
         self.hide()
-        self.deny_btn = Action(self, (42, 324, 138, 38), "Không cho phép", self.deny, 0, "soft")
-        self.allow_btn = _GpsAllowButton(self, (190, 324, 166, 38), "Cho phép GPS", self.allow)
+        self.deny_btn = Action(self, (42, 294, 138, 38), "Không cho phép", self.deny, 0, "soft")
+        self.allow_btn = _GpsAllowButton(self, (190, 294, 166, 38), "Cho phép", self.allow)
 
     def open(self):
         self.panel.air_page.action_btn.hide()
@@ -774,26 +838,16 @@ class LocationConsentOverlay(QWidget):
         p.setBrush(gradient(0, card.top(), 0, card.bottom(), "#1e2636", "#151a24"))
         p.drawRoundedRect(card, 20, 20)
 
-        box(p, R(42, 140, 38, 38), 12, color("#81e5dd", 0.14))
-        glyph(p, 0xe81d, 61, 159, 18, "#81e5dd")
-        label(p, R(90, 139, 266, 22), "Cho phép truy cập định vị?", 15.5, 650, WHITE)
-        label(p, R(90, 161, 266, 17), "Tự động lấy thời tiết & AQI theo GPS", 11.5, 450, SOFT)
+        box(p, R(42, 164, 38, 38), 12, color("#81e5dd", 0.14))
+        glyph(p, 0xe81d, 61, 183, 18, "#81e5dd")
+        label(p, R(90, 163, 266, 22), "Cho phép truy cập định vị?", 15.5, 650, WHITE)
+        label(p, R(90, 185, 266, 17), "Tự động lấy thời tiết & AQI theo GPS", 11.5, 450, SOFT)
 
         p.setFont(font(12, 450))
         p.setPen(color("#d8e1ef", 0.92))
         p.drawText(
-            R(42, 192, 314, 64),
+            R(42, 216, 314, 62),
             Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
             "Kenamic dùng định vị GPS của Windows để tự động cập nhật thời tiết và chất lượng không khí mỗi giờ lúc xx:05. Tọa độ chỉ dùng để tra cứu IQAir, không lưu lịch sử.",
-        )
-
-        box(p, R(42, 264, 314, 44), 11, color("#81e5dd", 0.08), color("#81e5dd", 0.22))
-        glyph(p, 0xe946, 58, 286, 13.5, "#81e5dd")
-        p.setFont(font(11, 450))
-        p.setPen(QColor("#bfe8e4"))
-        p.drawText(
-            R(72, 269, 274, 34),
-            Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap,
-            "Yêu cầu bật quyền Vị trí (Location) cho ứng dụng trong Windows Settings.",
         )
         p.end()

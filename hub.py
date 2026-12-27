@@ -342,7 +342,7 @@ class Panel(QDialog):
         self.pages.setCurrentIndex(i)
         if i==1:
             self.air_page.on_open()
-        if i==4 and self.hub.updates.phase=="idle":
+        if i==4 and self.hub.updates.phase not in ("checking","downloading","installing"):
             self.hub.updates.check()
         for j,b in enumerate(self.tabs):
             b.setChecked(i==j)
@@ -373,7 +373,9 @@ class Panel(QDialog):
         self.update_page.action.update()
         self.rename_overlay.refresh_theme()
         self.air_page.update()
+        self.air_page.action_btn.update()
         self.consent_overlay.update()
+        self.consent_overlay.allow_btn.update()
         for i in range(self.pages.count()):
             self.pages.widget(i).update()
         self.update()

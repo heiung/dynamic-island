@@ -91,7 +91,8 @@ def test_consent_cache_alerts_and_ui():
         panel.tab(1)
         QTest.qWait(150)
         assert panel.consent_overlay.isVisible()
-        panel.grab().save(str(OUT_DIR / "verify_panel_consent.png"))
+        assert panel.consent_overlay.allow_btn.text() == "Cho phép"
+        panel.grab().save(str(OUT_DIR / "verify_panel_consent_v2.png"))
 
         # 2. Deny button strictly blocks GPS and deletes cache
         QTest.mouseClick(panel.consent_overlay.deny_btn, Qt.LeftButton, pos=panel.consent_overlay.deny_btn.rect().center())
@@ -114,7 +115,22 @@ def test_consent_cache_alerts_and_ui():
         bar.card.grab().save(str(OUT_DIR / "verify_hover_card_air.png"))
         panel.tab(1)
         QTest.qWait(120)
-        panel.grab().save(str(OUT_DIR / "verify_panel_air_68.png"))
+        panel.grab().save(str(OUT_DIR / "verify_panel_air_68_v2.png"))
+        bar.theme = 0
+        panel.refresh_theme()
+        QTest.qWait(60)
+        panel.grab().save(str(OUT_DIR / "verify_panel_air_spring.png"))
+        bar.theme = 1
+        panel.refresh_theme()
+        QTest.qWait(60)
+        panel.grab().save(str(OUT_DIR / "verify_panel_air_summer.png"))
+        bar.theme = 2
+        panel.refresh_theme()
+        QTest.qWait(60)
+        panel.grab().save(str(OUT_DIR / "verify_panel_air_autumn.png"))
+        bar.theme = 3
+        panel.refresh_theme()
+        QTest.qWait(60)
 
         # Reloading inside same slot should use cache without calling refresh()
         called.clear()

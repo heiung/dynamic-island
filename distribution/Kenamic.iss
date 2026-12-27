@@ -4,11 +4,11 @@
 [Setup]
 AppId={{40B932F2-264F-4A30-8861-7663CE7F8D3D}
 AppName=Kenamic
-AppVersion=1.3.0
-AppVerName=Kenamic 1.3.0
+AppVersion=1.3.1
+AppVerName=Kenamic 1.3.1
 VersionInfoDescription=Kenamic - Bốn mùa Hà Nội
 VersionInfoProductName=Kenamic
-VersionInfoVersion=1.3.0.0
+VersionInfoVersion=1.3.1.0
 DefaultDirName={localappdata}\Programs\Kenamic
 DisableDirPage=yes
 DisableProgramGroupPage=yes

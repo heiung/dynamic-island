@@ -15,7 +15,7 @@ import time
 import urllib.request
 import zipfile
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
 LEGACY_TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "HeiuNG"
@@ -69,7 +69,8 @@ def fetch(url):
 
 
 def latest():
-    with fetch(RELEASES + "/latest/download/update.json") as response:
+    url = RELEASES + "/latest/download/update.json?t=" + str(int(time.time()))
+    with fetch(url) as response:
         raw = response.read(65537)
     if len(raw) > 65536:
         raise ValueError("Oversized update metadata")

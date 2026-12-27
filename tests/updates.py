@@ -107,9 +107,16 @@ def test_ui(td):
         QTest.mouseClick(button, Qt.LeftButton, pos=button.rect().center())
         QTest.qWait(250)
     info = dict(version="9.9.9", notes="• Thêm cảnh phố đêm Hà Nội\n• Cải thiện chuyển động trên Taskbar", size=31000000)
-    with patch.object(core, "installed", return_value=True), patch.object(core, "latest", return_value=(info, b"demo")):
+    calls = []
+    def fake_latest():
+        calls.append(info["version"])
+        return (dict(info), b"demo")
+    with patch.object(core, "installed", return_value=True), patch.object(core, "latest", side_effect=fake_latest):
         click(panel.tabs[4])
-        assert panel.pages.currentIndex() == 4 and u.phase == "available"
+        assert panel.pages.currentIndex() == 4 and u.phase == "available" and len(calls) == 1
+        click(panel.tabs[0])
+        click(panel.tabs[4])
+        assert len(calls) == 2 and u.phase == "available"
         assert page.silent.isEnabled() and not page.silent.isChecked()
         click(page.silent)
         assert bar.settings.value("autoInstall", type=bool)
@@ -129,7 +136,10 @@ def test_ui(td):
         assert page.action.isEnabled()
         info["version"] = core.VERSION
         click(page.action)
-        assert u.phase == "current"
+        assert u.phase == "current" and len(calls) == 3
+        click(panel.tabs[0])
+        click(panel.tabs[4])
+        assert len(calls) == 4 and u.phase == "current"
         panel.grab().save(str(root/"tests/current.png"))
     print("Update panel, toggles, progress, error and retry OK")
 
