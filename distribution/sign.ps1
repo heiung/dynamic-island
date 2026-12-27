@@ -24,7 +24,7 @@ try {
     }
     $json = $envelope | ConvertTo-Json -Compress
     [IO.File]::WriteAllText((Join-Path $PWD 'dist\update.json'), $json, [Text.UTF8Encoding]::new($false))
-    python -c 'from update_core import manifest, Path; print(manifest(Path("dist/update.json").read_bytes())["version"])'
+    python -c "from update_core import manifest, Path; print(manifest(Path('dist/update.json').read_bytes())['version'])"
     if ($LASTEXITCODE) { throw 'Release signature verification failed' }
 } finally {
     $signer.Dispose()

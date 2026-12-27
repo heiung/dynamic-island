@@ -269,7 +269,7 @@ class Island(Surface):
         self.hub=Hub(self)
 
     def start(self):
-        self.tray=QSystemTrayIcon(QIcon(str(ROOT/"Kenamic.ico")),self)
+        self.tray=QSystemTrayIcon(QIcon(str(icon_file())),self)
         self.tray.setToolTip(f"{self.brand} · Nhấp để mở Tiện ích")
         self.tray.activated.connect(lambda reason: self.menu() if reason==QSystemTrayIcon.Context
                                    else self.hub.show() if reason==QSystemTrayIcon.Trigger else None)
@@ -850,14 +850,21 @@ class Island(Surface):
         elif result==startup:
             autorun(startup.isChecked())
 
+def icon_file():
+    ico=ROOT/"Kenamic.ico"
+    return ico if ico.is_file() else ROOT/"HeiuNG.ico"
+
+def shortcut_name():
+    return "Kenamic.lnk" if (ROOT/"Kenamic.lnk").is_file() or not (ROOT/"HeiuNG.lnk").is_file() else "HeiuNG.lnk"
+
 def start_file():
-    return Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs/Startup/Kenamic.lnk"
+    return Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs/Startup"/shortcut_name()
 
 def autorun(enabled):
     file=start_file()
     if enabled:
         import shutil
-        shutil.copyfile(ROOT/"Kenamic.lnk",file)
+        shutil.copyfile(ROOT/shortcut_name(),file)
     else:
         file.unlink(missing_ok=True)
 
@@ -875,7 +882,7 @@ def main():
         return
     app=QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-    app.setWindowIcon(QIcon(str(ROOT/"Kenamic.ico")))
+    app.setWindowIcon(QIcon(str(icon_file())))
     bar=Island()
     app.setApplicationName(bar.brand)
     bar.start()

@@ -73,6 +73,14 @@ def test_signed(td):
     core.unpack(body, td/"unpacked")
     assert (td/"unpacked/updater.py").read_bytes() == (root/"updater.py").read_bytes()
     assert not (td/"unpacked/preferences.ini").exists()
+    legacy_zip = (root/"dist/HeiuNG-Windows11-x64.zip").read_bytes()
+    assert hashlib.sha256(legacy_zip).hexdigest() == info["sha256"] and len(legacy_zip) == info["size"]
+    with zipfile.ZipFile(io.BytesIO(legacy_zip)) as z:
+        names = set(z.namelist())
+        for req in ("HeiuNG/island.py", "HeiuNG/update_core.py", "HeiuNG/updater.py",
+                    "HeiuNG/runtime/pythonw.exe", "HeiuNG/extension/manifest.json", "HeiuNG/HeiuNG.ico"):
+            assert req in names, req
+        assert z.read("HeiuNG/island.py") == (root/"island.py").read_bytes()
     body[0] ^= 1
     reject(lambda: core.validate(body, info))
     reject(lambda: core.receive(io.BytesIO(b"partial"), info, lambda pct: None))

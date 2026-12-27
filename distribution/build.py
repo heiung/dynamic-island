@@ -98,10 +98,22 @@ if errorlevel 1 pause
 popd
 ''')
 
+# Lightweight compatibility bridge so installed HeiuNG 1.1.x clients can upgrade in-place.
+legacy=stage/"HeiuNG"
+for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
+             "hardware.py","hub.py","panel_ui.py","lyrics.py","README.md","requirements.txt","hanoi.png","defaults.ini"):
+    copy(app/name,legacy/name)
+copy(app/"Kenamic.ico",legacy/"HeiuNG.ico")
+for name in ("manifest.json","bridge.js","read.js"):
+    copy(app/"extension"/name,legacy/"extension"/name)
+copy(app/"runtime/pythonw.exe",legacy/"runtime/pythonw.exe")
+
 archive=OUT/"Kenamic-Windows11-x64.zip"
 with zipfile.ZipFile(archive.with_suffix(".tmp"),"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for file in sorted(stage.rglob("*")):
         if file.is_file():
             z.write(file,file.relative_to(stage).as_posix())
 archive.with_suffix(".tmp").replace(archive)
+legacy_archive=OUT/"HeiuNG-Windows11-x64.zip"
+shutil.copyfile(archive,legacy_archive)
 print("ZIP:",archive,archive.stat().st_size,flush=True)

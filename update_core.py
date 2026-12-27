@@ -15,9 +15,10 @@ import time
 import urllib.request
 import zipfile
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
+LEGACY_TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "HeiuNG"
 RELEASES = "https://github.com/heiung/dynamic-island/releases"
 ARCHIVE = "Kenamic-Windows11-x64.zip"
 PUBLIC = "RUNTMSAAAABEARTlxeoHC3IqysVmcfRDFioO1iK70xlk356pjZRsVd3TJxm+5ZyYnCe7Y7EddTJhxrGFOZi7Ju8vvODElzZH"
@@ -92,7 +93,7 @@ def validate(body, data):
 
 
 def installed():
-    return ROOT == TARGET.resolve() and (ROOT/"runtime/pythonw.exe").is_file()
+    return ROOT in {TARGET.resolve(), LEGACY_TARGET.resolve()} and (ROOT/"runtime/pythonw.exe").is_file()
 
 
 def prepare(raw, progress):
@@ -139,7 +140,7 @@ def unpack(body, dest):
                 raise ValueError("Invalid archive path")
             if len(parts) == 1:
                 if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "hanoi.png",
-                                                        "defaults.ini", "Kenamic.ico"}):
+                                                        "defaults.ini", "Kenamic.ico", "HeiuNG.ico"}):
                     continue
                 if name in ("installer.py", "verify.py"):
                     continue

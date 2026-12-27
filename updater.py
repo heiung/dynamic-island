@@ -4,7 +4,7 @@ import sys
 import threading
 import logging
 from datetime import datetime
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from PySide6.QtCore import QObject, QTimer, Signal, QUrl, Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
@@ -77,6 +77,8 @@ class Updates(QObject):
         def run():
             try:
                 result = fn()
+            except HTTPError as err:
+                self.result.emit("failed", f"GitHub trả về lỗi HTTP {err.code}. Hãy thử lại hoặc tải từ trang phát hành.")
             except (URLError, TimeoutError, ConnectionError):
                 self.result.emit("failed", "Không kết nối được GitHub. Hãy thử lại sau.")
             except (ValueError, KeyError, TypeError):
