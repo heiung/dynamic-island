@@ -2,9 +2,9 @@
 import ctypes as C
 from ctypes import wintypes as W
 import logging
-import threading
 import time
-import comtypes.client
+import threading
+import wincom
 from PySide6.QtCore import QObject,Signal
 
 user=C.windll.user32
@@ -42,28 +42,59 @@ class Dock(QObject):
         threading.Thread(target=self.measure,daemon=True).start()
 
     def measure(self):
-        comtypes.CoInitializeEx(0)
-        try:
-            module=comtypes.client.GetModule("UIAutomationCore.dll")
-            automation=comtypes.client.CreateObject(module.CUIAutomation,interface=module.IUIAutomation)
-            start_id=automation.CreatePropertyCondition(30011,"StartButton")
-            while not self.stopping:
-                try:
-                    tray=user.FindWindowW("Shell_TrayWnd",None)
-                    r=bounds(tray)
-                    if tray and r.bottom-r.top>15 and r.top>0 and r.top<user.GetSystemMetrics(1)-12:
-                        taskbar=automation.ElementFromHandle(tray)
-                        start=taskbar.FindFirst(4,start_id)
-                        if start:
-                            self.layout.emit(r.top,r.bottom-r.top,start.CurrentBoundingRectangle.left)
+        with wincom.coinit():
+            uia=None
+            start_cond=None
+            try:
+                uia=wincom.UIAutomation()
+                start_cond=uia.prop_condition(30011,"StartButton")
+                last_tray_rect=None
+                last_emitted=None
+                ticks=0
+                while not self.stopping:
+                    try:
+                        tray=user.FindWindowW("Shell_TrayWnd",None)
+                        r=bounds(tray)
+                        if tray and r.bottom-r.top>15 and r.top>0 and r.top<user.GetSystemMetrics(1)-12:
+                            rect_key=(tray,r.left,r.top,r.right,r.bottom)
+                            if rect_key!=last_tray_rect or ticks%3==0:
+                                taskbar=uia.element_from_handle(tray)
+                                start=None
+                                try:
+                                    if taskbar:
+                                        start=taskbar.find_first(4,start_cond)
+                                    if start:
+                                        val=(r.top,r.bottom-r.top,start.bounding_rect.left)
+                                    else:
+                                        val=(0,0,0)
+                                finally:
+                                    if start:
+                                        start.close()
+                                    if taskbar:
+                                        taskbar.close()
+                                last_tray_rect=rect_key
+                                last_emitted=val
+                                self.layout.emit(*val)
                         else:
-                            self.layout.emit(0,0,0)
-                    else:
-                        self.layout.emit(0,0,0)
-                except Exception:
-                    self.layout.emit(0,0,0)
-                time.sleep(1.5)
-        except Exception:
-            logging.exception("Cannot locate Start")
-        finally:
-            comtypes.CoUninitialize()
+                            last_tray_rect=None
+                            if last_emitted!=(0,0,0):
+                                last_emitted=(0,0,0)
+                                self.layout.emit(0,0,0)
+                    except RuntimeError:
+                        break
+                    except Exception:
+                        last_tray_rect=None
+                        if last_emitted!=(0,0,0):
+                            last_emitted=(0,0,0)
+                            try:
+                                self.layout.emit(0,0,0)
+                            except RuntimeError:
+                                break
+                    ticks+=1
+                    time.sleep(1.5)
+            except Exception:
+                logging.exception("Cannot locate Start")
+            finally:
+                wincom.release(start_cond)
+                if uia:
+                    uia.close()

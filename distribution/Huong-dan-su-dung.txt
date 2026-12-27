@@ -1,9 +1,9 @@
-KENAMIC  •  BỐN MÙA HÀ NỘI
+﻿KENAMIC  •  BỐN MÙA HÀ NỘI
 Dành cho Windows 11, bộ xử lý Intel hoặc AMD 64-bit
 
 CÀI ĐẶT
-1. Giải nén toàn bộ ZIP vào thư mục ngắn, ví dụ C:\Kenamic-Setup.
-2. Bấm đúp Cai-dat.cmd. Chọn các tùy chỉnh và bấm “Cài đặt và mở”.
+1. Giải nén toàn bộ ZIP vào thư mục ngắn, ví dụ C:\Kenamic-ZIP.
+2. Bấm đúp Cai-dat-Kenamic.cmd. Chọn các tùy chỉnh và bấm “Cài đặt và mở”.
    Không cần cài Python hay tải thư viện bên ngoài. Bộ cài dùng tài khoản hiện tại.
 3. Kenamic xuất hiện ở góc trái thanh tác vụ. Nếu vị trí này đang có thời tiết,
    bấm chuột phải thanh tác vụ → Taskbar settings → tắt Widgets.
@@ -30,6 +30,10 @@ SỬ DỤNG
 • Độ sáng, micro, pin tai nghe và trả lời thông báo phụ thuộc thiết bị, ứng dụng
   và tính năng Windows hỗ trợ. Không tự gửi tin nhắn.
 • Sau khi cài, bạn có thể xóa thư mục giải nén. Giữ nguyên thư mục đã cài.
-• Gỡ bản ZIP bằng cách bỏ “Mở cùng Windows”, thoát Kenamic, gỡ tiện ích ở trình
-  duyệt, xóa các lối tắt Kenamic trên Desktop và trong shell:Programs, rồi xóa
-  %LOCALAPPDATA%\Programs\Kenamic sau khi sao lưu các tệp lời cá nhân nếu có.
+
+GỠ CÀI ĐẶT
+1. Nhấp chuột phải vào Island và chọn Thoát Kenamic.
+2. Mở Start, tìm “Gỡ cài đặt Kenamic” rồi xác nhận. Bạn cũng có thể mở lối tắt
+   cùng tên trong %LOCALAPPDATA%\Programs\Kenamic.
+3. Gỡ tiện ích ở chrome://extensions nếu đã bật. Cài đặt, khóa riêng và lời bài
+   hát được giữ lại. Sao lưu dữ liệu trước khi tự xóa thư mục còn lại.

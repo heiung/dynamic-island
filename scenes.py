@@ -2,10 +2,14 @@
 from math import sin,cos,pi
 from random import Random
 from PySide6.QtCore import Qt, QRectF, QPointF
-from PySide6.QtGui import (QBrush,QColor,QPainter,QPainterPath,QPen,QLinearGradient,
+from PySide6.QtGui import (QBrush,QColor,QConicalGradient,QPainter,QPainterPath,QPen,QLinearGradient,
                            QRadialGradient,QPolygonF,QPixmap,QFont,QFontMetricsF)
 R,P = QRectF,QPointF
 APP_NAME = "Kenamic"
+_FONT_CACHE = {}
+_ICON_FONT_CACHE = {}
+_FM_CACHE = {}
+_VINYL_CACHE = {}
 
 def clean_name(value):
     text = " ".join(str(value or "").split()).strip()
@@ -16,16 +20,39 @@ def color(value, alpha=1):
     return c
 
 def font(size, weight=600):
-    f=QFont("Segoe UI Variable Display")
-    f.setPixelSize(size)
-    f.setWeight(QFont.Weight(weight))
+    key=(size,weight)
+    f=_FONT_CACHE.get(key)
+    if f is None:
+        f=QFont("Segoe UI Variable Display")
+        f.setPixelSize(round(size))
+        f.setWeight(QFont.Weight(weight))
+        _FONT_CACHE[key]=f
     return f
+
+def icon_font(size):
+    key=round(size)
+    f=_ICON_FONT_CACHE.get(key)
+    if f is None:
+        f=QFont("Segoe Fluent Icons")
+        f.setPixelSize(key)
+        f.setWeight(QFont.Weight(400))
+        f.setStyleStrategy(QFont.NoFontMerging)
+        _ICON_FONT_CACHE[key]=f
+    return f
+
+def metrics(size, weight=600):
+    key=(round(size),weight)
+    fm=_FM_CACHE.get(key)
+    if fm is None:
+        fm=QFontMetricsF(font(key[0],weight))
+        _FM_CACHE[key]=fm
+    return fm
 
 def label(p,rect,value,size=13,weight=600,ink="#ffffff",center=False):
     p.setFont(font(size,weight))
     p.setPen(QColor(ink))
     flags = Qt.AlignVCenter | (Qt.AlignHCenter if center else Qt.AlignLeft)
-    p.drawText(rect,flags,QFontMetricsF(p.font()).elidedText(value,Qt.ElideRight,int(rect.width())))
+    p.drawText(rect,flags,metrics(size,weight).elidedText(value,Qt.ElideRight,int(rect.width())))
 
 def rounded(r,rad):
     path=QPainterPath()
@@ -465,22 +492,41 @@ def tint(p,w,h,accent):
     p.fillRect(R(0,0,w,h),gradient(0,0,0,h,color("#050819",.09),color("#050819",.32)))
 
 def vinyl(p,x,y,r,angle,art,accent):
-    from PySide6.QtGui import QConicalGradient
+    dev=p.device()
+    dpr=dev.devicePixelRatioF() if dev is not None and hasattr(dev,"devicePixelRatioF") else 1.0
+    vkey=(round(r,1),round(dpr,2))
+    disc=_VINYL_CACHE.get(vkey)
+    if disc is None:
+        pad=3
+        side=round((r+pad)*2*dpr)
+        disc=QPixmap(side,side)
+        disc.setDevicePixelRatio(dpr)
+        disc.fill(Qt.transparent)
+        q=QPainter(disc)
+        q.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
+        q.translate(r+pad,r+pad)
+        q.scale(r/50,r/50)
+        oval(q,color("#070313",.35),0,3,51,51)
+        metal=QConicalGradient(P(),0)
+        for i,c in [(0,"#131321"),(.09,"#10101a"),(.17,"#575466"),(.24,"#171729"),(.47,"#070812"),
+                    (.60,"#131323"),(.68,"#5e606c"),(.76,"#11101d"),(1,"#131321")]:
+            metal.setColorAt(i,QColor(c))
+        q.setBrush(metal)
+        q.setPen(QPen(color("white",.48),1.2))
+        q.drawEllipse(P(),50,50)
+        q.setBrush(Qt.NoBrush)
+        for radius in range(31,49,3):
+            q.setPen(QPen(color("white",.17),.8))
+            q.drawEllipse(P(),radius,radius)
+        q.end()
+        if len(_VINYL_CACHE)>=4:
+            _VINYL_CACHE.pop(next(iter(_VINYL_CACHE)))
+        _VINYL_CACHE[vkey]=disc
+    pad=3
+    p.drawPixmap(R(x-r-pad,y-r-pad,(r+pad)*2,(r+pad)*2),disc,R(0,0,disc.width(),disc.height()))
     p.save()
     p.translate(x,y)
     p.scale(r/50,r/50)
-    oval(p,color("#070313",.35),0,3,51,51)
-    metal=QConicalGradient(P(),angle*.12)
-    for i,c in [(0,"#131321"),(.09,"#10101a"),(.17,"#575466"),(.24,"#171729"),(.47,"#070812"),
-                (.60,"#131323"),(.68,"#5e606c"),(.76,"#11101d"),(1,"#131321")]:
-        metal.setColorAt(i,QColor(c))
-    p.setBrush(metal)
-    p.setPen(QPen(color("white",.48),1.2))
-    p.drawEllipse(P(),50,50)
-    p.setBrush(Qt.NoBrush)
-    for radius in range(31,49,3):
-        p.setPen(QPen(color("white",.17),.8))
-        p.drawEllipse(P(),radius,radius)
     p.rotate(angle)
     oval(p,accent,0,0,29,29)
     if not art.isNull():

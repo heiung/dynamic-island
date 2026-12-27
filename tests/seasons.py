@@ -20,4 +20,4 @@ for i in range(4):
     b.card.draw(p)
     p.restore()
 p.end()
-assert out.save(str(ROOT/"hanoi.png"))
+assert out.save(str(ROOT/"assets/hanoi.png"))

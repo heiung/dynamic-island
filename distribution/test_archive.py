@@ -20,12 +20,35 @@ with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cà
         if name.endswith((".md",".txt",".ini",".py",".js",".cmd",".json","._pth")):
             data=z.read(name).lower()
             assert str(root).encode().lower() not in data and str(Path.home()).encode().lower() not in data,name
-    assert set(n for n in names if "/" not in n)=={"Cai-dat.cmd","HUONG-DAN.txt"}
+    assert len(names)==len(set(names))
+    assert {n for n in names if "/" not in n}=={"Cai-dat-Kenamic.cmd","Huong-dan-su-dung.txt"}
+    assert z.read("Huong-dan-su-dung.txt").startswith(b"\xef\xbb\xbf")
+    assert z.read("Kenamic/Kenamic.ico") == (root/"assets/Kenamic.ico").read_bytes()
+    for fn in ("Cai-dat-Kenamic.cmd","Huong-dan-su-dung.txt"):
+        check_text(fn,here/fn)
+    assert z.read("Kenamic/Huong-dan-su-dung.txt")==z.read("Huong-dan-su-dung.txt")
+    for line in (root/"requirements.txt").read_text().splitlines():
+        package=line.split("==")[0].lower().replace("-","_").replace(".","_")
+        assert any(n.lower().startswith(f"kenamic/.deps/{package}-") and n.endswith("/METADATA") for n in names),package
+    for fn in ("installer.py","uninstall.py"):
+        check_text("Kenamic/"+fn,here/fn)
+    inventory=set(z.read("Kenamic/licenses/package-files.txt").decode().splitlines())
+    assert inventory=={n[8:] for n in names if n.startswith("Kenamic/") and n!="Kenamic/installer.py"}
+    assert not any(n.endswith(("Kenamic.exe","Qt6Test.dll","QtTest.pyd","Qt6Svg.dll","sqlite3.dll","_sqlite3.pyd",
+                               "logo.png","cover.png","hanoi.png")) or "/pycaw" in n or "/psutil" in n for n in names)
     for fn in root.glob("*.py"):
         check_text("Kenamic/"+fn.name,fn)
     for fn in (root/"extension").glob("*"):
+        if not fn.is_file():
+            continue
         check_text("Kenamic/extension/"+fn.name,fn)
     z.extractall(base)
+    preview=base/"preview"
+    preview.mkdir()
+    shutil.copyfile(base/"Cai-dat-Kenamic.cmd",preview/"Cai-dat-Kenamic.cmd")
+    result=subprocess.run([os.environ["COMSPEC"],"/d","/c","Cai-dat-Kenamic.cmd"],cwd=preview,
+                          input=b"x",capture_output=True,timeout=10)
+    assert result.returncode==1 and "Giải nén tất cả".encode() in result.stdout, result
     app=base/"Kenamic"
     shutil.copyfile(here/"verify.py",app/"verify.py")
     env=os.environ.copy()
@@ -34,6 +57,6 @@ with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(prefix="Bộ cà
         env.pop(name,None)
     if "--ci" in sys.argv:
         env["KENAMIC_TEST_NO_HARDWARE"]="1"
-    subprocess.run([app/"runtime/python.exe","-B",app/"verify.py"],cwd=base,env=env,check=True,timeout=70)
-    shutil.copyfile(base/"test-installer.png",archive.parent/"Kenamic-Setup.png")
+    subprocess.run([app/"runtime/python.exe","-B",app/"verify.py"],cwd=base,env=env,check=True,timeout=120)
+    shutil.copyfile(base/"test-installer.png",archive.parent/"installer-preview.png")
 print("Archive verified.",hashlib.sha256(archive.read_bytes()).hexdigest())

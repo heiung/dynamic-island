@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
 from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
     QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
-from scenes import R,P,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
+from scenes import R,P,rounded,font,icon_font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
 
 WHITE="#f8f9ff"
 SOFT="#b1bdcd"
@@ -20,9 +20,7 @@ def box(p,r,rad,fill,stroke=None):
     p.drawRoundedRect(r,rad,rad)
 
 def glyph(p,symbol,x,y,size,ink):
-    f=font(size,400)
-    f.setFamily("Segoe Fluent Icons")
-    p.setFont(f)
+    p.setFont(icon_font(size))
     p.setPen(QColor(ink))
     p.drawText(R(x-18,y-18,36,36),Qt.AlignCenter,chr(symbol))
 
@@ -152,6 +150,7 @@ class RenameOverlay(QWidget):
         self.setGeometry(0,0,398,489)
         self.hide()
         self.input=QLineEdit(self)
+        self.input.setFont(font(14,600))
         self.input.setGeometry(42,204,314,42)
         self.input.setMaxLength(24)
         self.input.setPlaceholderText(APP_NAME)
@@ -166,7 +165,7 @@ class RenameOverlay(QWidget):
     def refresh_theme(self):
         accent=ACCENTS[theme_of(self)]
         self.input.setStyleSheet(f"""QLineEdit{{background:#101520;color:#f8f9ff;border:1.5px solid #39455b;
-            border-radius:12px;padding:0 13px;font:600 14px 'Segoe UI Variable Display','Segoe UI';
+            border-radius:12px;padding:0 13px;
             selection-background-color:#364664;}}
             QLineEdit:focus{{border-color:{accent};}}""")
         for btn in (self.reset_btn,self.cancel_btn,self.save_btn):

@@ -12,11 +12,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 import winreg
 import zipfile
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 APP_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{40B932F2-264F-4A30-8861-7663CE7F8D3D}_is1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
@@ -65,6 +64,7 @@ def manifest(raw):
 
 
 def fetch(url):
+    import urllib.request
     req = urllib.request.Request(url, headers={"User-Agent": "Kenamic/"+VERSION, "Cache-Control": "no-cache"})
     return urllib.request.urlopen(req, timeout=18)
 
@@ -153,7 +153,7 @@ def unpack(body, dest):
                    "\\" in p or ":" in p for p in parts):
                 raise ValueError("Invalid archive path")
             if len(parts) == 1:
-                if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "hanoi.png", "logo.png", "cover.png",
+                if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "Huong-dan-su-dung.txt",
                                                         "defaults.ini", "Kenamic.ico"}):
                     continue
                 if name in ("installer.py", "verify.py"):

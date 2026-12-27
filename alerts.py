@@ -7,14 +7,17 @@ import threading
 import queue
 from pathlib import Path
 from ctypes import wintypes as W
-import comtypes.client as cc
-import comtypes
+import wincom
 from PySide6.QtCore import QObject,Signal,QStandardPaths,QTimer,QFileSystemWatcher,Qt
 from PySide6.QtGui import QImage,QPixmap,QIcon
 from PySide6.QtWidgets import QApplication
 from desktop import user,bounds
 
 TEMP=(".tmp",".part",".crdownload",".download",".partial",".opdownload",".aria2",".filepart",".temp")
+_SHELL_HOSTS=("shellexperiencehost.exe","shellhost.exe","explorer.exe")
+_NOTIF_CLASSES=("Windows.UI.Core.CoreWindow","Windows.UI.Composition.DesktopWindowContentBridge",
+                "XamlExplorerHostIslandWindow","ControlCenterWindow","WinUIDesktopWin32WindowClass")
+
 class Downloads(QObject):
     complete=Signal(object)
     def __init__(self,parent=None):
@@ -154,100 +157,152 @@ class History(QObject):
 def candidates():
     # Only visible OS notification windows, never the message list inside Zalo.
     result=[]
+    name=C.create_unicode_buffer(150)
+    title=C.create_unicode_buffer(200)
+    pid=W.DWORD()
     @C.WINFUNCTYPE(W.BOOL,W.HWND,W.LPARAM)
     def inspect(hwnd,_):
         if not user.IsWindowVisible(hwnd):
             return True
-        name=C.create_unicode_buffer(150)
         user.GetClassNameW(hwnd,name,150)
-        if name.value not in ("Windows.UI.Core.CoreWindow","Windows.UI.Composition.DesktopWindowContentBridge",
-                               "XamlExplorerHostIslandWindow","ControlCenterWindow","WinUIDesktopWin32WindowClass"):
+        if name.value not in _NOTIF_CLASSES:
             return True
-        title=C.create_unicode_buffer(200)
         user.GetWindowTextW(hwnd,title,200)
-        if not any(k in title.value.lower() for k in ("notification","thông báo","toast")):
+        low=title.value.lower()
+        if not ("notification" in low or "thông báo" in low or "toast" in low):
             return True
-        pid=W.DWORD()
         user.GetWindowThreadProcessId(hwnd,C.byref(pid))
-        try:
-            import psutil
-            if psutil.Process(pid.value).name().lower() in ("shellexperiencehost.exe","shellhost.exe","explorer.exe"):
-                result.append(hwnd)
-        except Exception:
-            pass
+        if wincom.proc_name(pid.value).lower() in _SHELL_HOSTS:
+            result.append(hwnd)
         return True
     user.EnumWindows(inspect,0)
     return result
 
-def zalo_toast(auto,hwnd):
-    win=auto.ElementFromHandle(hwnd)
-    # Scope each search to a single toast to avoid mixing senders.
-    by_id=lambda name:auto.CreatePropertyCondition(30011,name)
-    views=win.FindAll(4,auto.CreateOrCondition(by_id("ToastView"),by_id("ToastContent")))
-    if views.Length:
-        roots=[views.GetElement(i) for i in range(min(5,views.Length))]
+def zalo_toast(uia,cond_toast,cond_text,cond_edit,hwnd):
+    win=uia.element_from_handle(hwnd)
+    if not win:
+        return None
+    views=win.find_all(4,cond_toast,limit=5)
+    if views:
+        win.close()
+        roots=views
     else:
         r=bounds(hwnd)
-        if r.bottom-r.top>620 or "center" in win.CurrentName.lower():
-            return
+        if r.bottom-r.top>620 or "center" in win.name.lower():
+            win.close()
+            return None
         roots=[win]
-    for root in roots:
-        texts=root.FindAll(4,auto.CreatePropertyCondition(30003,50020))
-        fields=[texts.GetElement(i) for i in range(min(16,texts.Length))]
-        if not fields or fields[0].CurrentName.strip().casefold()!="zalo":
-            continue
-        lines=[f.CurrentName.strip() for f in fields[1:] if f.CurrentName.strip()][:2]
-        if not lines:
-            continue
-        edit=root.FindFirst(4,auto.CreatePropertyCondition(30003,50004))
-        if edit and (edit.CurrentIsPassword or edit.CurrentIsOffscreen or not edit.CurrentIsEnabled):
-            edit=None
-        return (" · ".join(lines))[:220],edit
+    try:
+        for root in roots:
+            fields=root.find_all(4,cond_text,limit=16)
+            try:
+                if not fields or fields[0].name.strip().casefold()!="zalo":
+                    continue
+                lines=[f.name.strip() for f in fields[1:] if f.name.strip()][:2]
+                if not lines:
+                    continue
+                edit=root.find_first(4,cond_edit)
+                if edit and (edit.is_password or edit.is_offscreen or not edit.is_enabled):
+                    edit.close()
+                    edit=None
+                return (" · ".join(lines))[:220],edit
+            finally:
+                for f in fields:
+                    f.close()
+    finally:
+        for root in roots:
+            root.close()
+    return None
 
 class Zalo(QObject):
     notice=Signal(str,bool)
     fallback=Signal()
     def __init__(self,parent):
         super().__init__(parent)
-        self.enabled=True
+        self._enabled=True
         self.done=False
         self.actions=queue.Queue()
+        self._wake=threading.Event()
+
+    @property
+    def enabled(self):
+        return self._enabled
+
+    @enabled.setter
+    def enabled(self,value):
+        flag=bool(value)
+        if flag!=self._enabled:
+            self._enabled=flag
+            self._wake.set()
+
+    def stop(self):
+        self.done=True
+        self._wake.set()
 
     def start(self):
         threading.Thread(target=self.monitor,daemon=True).start()
 
     def monitor(self):
-        comtypes.CoInitializeEx(0)
-        try:
-            u=cc.GetModule("UIAutomationCore.dll")
-            auto=cc.CreateObject(u.CUIAutomation,interface=u.IUIAutomation)
-            last=None
-            while not self.done:
-                try:
-                    target=self.actions.get(timeout=.85)
-                except queue.Empty:
-                    target=None
-                if not self.enabled:
-                    last=None
-                    continue
-                match=None
-                for hwnd in candidates():
-                    try:
-                        match=zalo_toast(auto,hwnd)
-                        if match:
-                            break
-                    except Exception:
+        with wincom.coinit():
+            uia=None
+            c_view=c_content=cond_toast=cond_text=cond_edit=None
+            try:
+                last=None
+                while not self.done:
+                    if not self._enabled:
+                        last=None
+                        self._wake.wait(timeout=2.0)
+                        self._wake.clear()
                         continue
-                if target:
                     try:
-                        if match and match[0]==target and match[1]:
-                            match[1].SetFocus()
-                        else:
-                            self.fallback.emit()
-                    except Exception:
-                        self.fallback.emit()
-                if match and last!=match[0]:
-                    self.notice.emit(match[0],bool(match[1]))
-                last=match[0] if match else None
-        finally:
-            comtypes.CoUninitialize()
+                        target=self.actions.get(timeout=1.2)
+                    except queue.Empty:
+                        target=None
+                    if self.done or not self._enabled:
+                        continue
+                    hwnds=candidates()
+                    match=None
+                    if hwnds:
+                        if uia is None:
+                            uia=wincom.UIAutomation()
+                            c_view=uia.prop_condition(30011,"ToastView")
+                            c_content=uia.prop_condition(30011,"ToastContent")
+                            cond_toast=uia.or_condition(c_view,c_content)
+                            cond_text=uia.prop_condition(30003,50020)
+                            cond_edit=uia.prop_condition(30003,50004)
+                        for hwnd in hwnds:
+                            try:
+                                match=zalo_toast(uia,cond_toast,cond_text,cond_edit,hwnd)
+                                if match:
+                                    break
+                            except Exception:
+                                continue
+                    edit=match[1] if match else None
+                    try:
+                        if target:
+                            try:
+                                if match and match[0]==target and edit:
+                                    edit.set_focus()
+                                else:
+                                    self.fallback.emit()
+                            except RuntimeError:
+                                break
+                            except Exception:
+                                try:
+                                    self.fallback.emit()
+                                except RuntimeError:
+                                    break
+                        if match and last!=match[0]:
+                            try:
+                                self.notice.emit(match[0],bool(edit))
+                            except RuntimeError:
+                                break
+                        last=match[0] if match else None
+                    finally:
+                        if edit:
+                            edit.close()
+            finally:
+                for cond in (cond_edit,cond_text,cond_toast,c_content,c_view):
+                    wincom.release(cond)
+                if uia:
+                    uia.close()

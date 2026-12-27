@@ -1,7 +1,6 @@
 """Build a local offline distribution from the project's installed Python and .deps."""
 from pathlib import Path
-import sys, shutil, os, zipfile, re, subprocess, tempfile
-from datetime import datetime
+import sys, shutil, zipfile, tempfile
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
@@ -20,29 +19,33 @@ def copy(src,dst):
 
 def text(dst,body,bom=False):
     dst.parent.mkdir(parents=True,exist_ok=True)
-    dst.write_text(body,encoding="utf-8-sig" if bom else "utf8")
+    dst.write_text(body,encoding="utf-8-sig" if bom else "utf8",newline="\r\n")
 
 for name in ("python.exe","pythonw.exe","python314.dll","python3.dll","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt"):
     copy(PY/name,app/"runtime"/name)
 for path in (PY/"DLLs").iterdir():
-    if path.suffix in (".pyd",".dll") and not path.name.startswith(("_tkinter","tcl","_remote_debugging")):
+    if (path.suffix in (".pyd",".dll") and path.name not in ("_sqlite3.pyd","sqlite3.dll")
+            and not path.name.startswith(("_tkinter","tcl","tk8","_remote_debugging","_test","_ctypes_test"))):
         copy(path,app/"runtime/DLLs"/path.name)
 for path in (PY/"Lib").rglob("*.py"):
     rel=path.relative_to(PY/"Lib")
-    if rel.parts[0] in ("site-packages","idlelib","turtledemo","ensurepip","venv","tkinter","test","_pyrepl") or "test" in rel.parts:
+    if rel.parts[0] in ("site-packages","idlelib","turtledemo","ensurepip","venv","tkinter","test","_pyrepl","sqlite3","pydoc_data","unittest","turtle.py","antigravity.py") or "test" in rel.parts:
         continue
     copy(path,app/"runtime/Lib"/rel)
 text(app/"runtime/python314._pth","Lib\nDLLs\n.\n..\n..\\.deps\n")
+packages={line.split("==")[0].lower().replace("-","_").replace(".","_") for line in (ROOT/"requirements.txt").read_text().splitlines() if "==" in line}
 for path in DEPS.rglob("*"):
     rel=path.relative_to(DEPS)
     top=rel.parts[0]
     if "__pycache__" in rel.parts or not path.is_file():
         continue
     if top.endswith(".dist-info"):
+        if top.split("-")[0].lower() not in packages:
+            continue
         if "licen" in str(rel).lower() or path.name in ("METADATA","NOTICE","COPYING"):
             copy(path,app/".deps"/rel)
         continue
-    if top not in ("comtypes","psutil","pycaw","PySide6","shiboken6","winrt","typing_extensions.py"):
+    if top not in ("comtypes","PySide6","shiboken6","winrt","typing_extensions.py"):
         continue
     if path.suffix not in (".py",".pyd",".dll",".pywinrt"):
         continue
@@ -52,22 +55,24 @@ for path in DEPS.rglob("*"):
         continue
     if top=="PySide6":
         if len(rel.parts)>2:
-            if not (rel.parts[1]=="plugins" and rel.parts[2] in ("imageformats","styles","platforms","iconengines") and path.name not in ("qpdf.dll","qdirect2d.dll")):
+            if not (rel.parts[1]=="plugins" and path.name in ("qwindows.dll","qmodernwindowsstyle.dll","qico.dll","qjpeg.dll","qgif.dll","qwebp.dll")):
                 continue
-        elif path.name not in ("__init__.py","_config.py","_git_pyside_version.py","pyside6.abi3.dll","Qt6Core.dll","Qt6Widgets.dll","Qt6Gui.dll","Qt6Svg.dll","Qt6Test.dll","QtCore.pyd","QtGui.pyd","QtWidgets.pyd","QtTest.pyd") and not path.name.startswith(("msvcp","vcruntime","concrt")):
+        elif path.name not in ("__init__.py","_config.py","_git_pyside_version.py","pyside6.abi3.dll","Qt6Core.dll","Qt6Widgets.dll","Qt6Gui.dll","QtCore.pyd","QtGui.pyd","QtWidgets.pyd") and not path.name.startswith(("msvcp","vcruntime","concrt")):
             continue
     if top=="shiboken6" and len(rel.parts)>2:
         continue
     copy(path,app/".deps"/rel)
 
 for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
-             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","Kenamic.ico","requirements.txt","hanoi.png","logo.png","cover.png"):
+             "hardware.py","hub.py","panel_ui.py","lyrics.py","air.py","wincom.py","requirements.txt"):
     copy(ROOT/name,app/name)
 for name in ("LICENSE","PRIVACY.md","CODE_SIGNING.md"):
     copy(ROOT/name,app/"licenses"/name)
 for name in ("manifest.json","bridge.js","read.js"):
     copy(ROOT/"extension"/name,app/"extension"/name)
+copy(ROOT/"assets/Kenamic.ico",app/"Kenamic.ico")
 copy(HERE/"installer.py",app/"installer.py")
+copy(HERE/"uninstall.py",app/"uninstall.py")
 for name in ("gpl-3.0.txt","lgpl-3.0.txt"):
     copy(HERE/name,app/"licenses"/name)
 text(app/"licenses/NOTICE.txt","""Kenamic bundles unmodified, dynamically loaded Qt 6 / PySide6 / Shiboken 6.12.1
@@ -80,28 +85,18 @@ See .deps/*.dist-info for component metadata and licenses. See requirements.txt 
 """)
 text(app/"defaults.ini","[General]\ntheme=1\nhistory=false\n")
 readme=(ROOT/"README.md").read_text(encoding="utf-8")
-intro="Kenamic chạy ngoại tuyến trên Windows 11 x64, có sẵn môi trường Python 3.14 và thư viện. Xem HUONG-DAN.txt để cài đặt hoặc gỡ ứng dụng.\n\n"
-readme="# Kenamic\n\n"+intro+readme[readme.index("![Bốn mùa"):readme.index("## Gỡ cài đặt")]
-readme=readme.replace(str(ROOT),r"%LOCALAPPDATA%\Programs\Kenamic").replace("Clipboard** mặc định tắt.","Clipboard** có thể bật hoặc tắt khi cài đặt.")
-text(app/"README.md",readme)
-guide=(HERE/"HUONG-DAN.txt").read_text(encoding="utf-8-sig")
-text(stage/"HUONG-DAN.txt",guide,True)
-text(app/"HUONG-DAN.txt",guide,True)
-text(stage/"Cai-dat.cmd",'''@echo off
-setlocal
-pushd "%~dp0" || exit /b 1
-if not exist "Kenamic\\runtime\\python.exe" (
-    echo Hay giai nen toan bo tep ZIP truoc khi cai dat.
-    pause
-    exit /b 1
-)
-"Kenamic\\runtime\\python.exe" -B "Kenamic\\installer.py"
-if errorlevel 1 pause
-popd
-''')
+text(app/"README.md","# Kenamic\n\n"+readme[readme.index("## Thời tiết"):readme.index("## Kiểm tra")])
+guide="Huong-dan-su-dung.txt"
+text(stage/guide,(HERE/guide).read_text(encoding="utf-8-sig"),True)
+copy(stage/guide,app/guide)
+text(stage/"Cai-dat-Kenamic.cmd",(HERE/"Cai-dat-Kenamic.cmd").read_text(encoding="utf8"))
+# List only program files. Never include preferences, keys, lyrics or unrelated user files.
+inventory=app/"licenses/package-files.txt"
+files=[f.relative_to(app).as_posix() for f in app.rglob("*") if f.is_file() and f.name!="installer.py"]
+text(inventory,"\n".join(sorted(files)+["licenses/package-files.txt"])+"\n")
 
 archive=OUT/"Kenamic-Windows11-x64.zip"
-with zipfile.ZipFile(archive.with_suffix(".tmp"),"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+with zipfile.ZipFile(archive.with_suffix(".tmp"),"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for file in sorted(stage.rglob("*")):
         if file.is_file():
             z.write(file,file.relative_to(stage).as_posix())

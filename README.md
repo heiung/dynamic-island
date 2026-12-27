@@ -2,19 +2,44 @@
 
 Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
 
-**[Tải Kenamic cho Windows 11 x64 (.zip)](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Bộ cài EXE v1.4.1 tự ký](https://github.com/heiung/dynamic-island/releases/download/v1.4.1/Kenamic-Setup.exe) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
+**[Tải Kenamic cho Windows 11 x64](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Ghi chú phát hành](https://github.com/heiung/dynamic-island/releases/latest) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
-Giải nén toàn bộ ZIP, mở `Cai-dat.cmd`, chọn tùy chỉnh rồi bấm **Cài đặt và mở**. Bộ cài đã kèm Python và thư viện.
+![Bốn mùa Hà Nội](assets/hanoi.png)
 
-Bộ cài EXE v1.4.1 và trình khởi chạy dùng chứng chỉ tự ký `CN=Kenamic`, chưa có chữ ký của SignPath Foundation. Smart App Control có thể chặn cả hai. Khi đó, hãy giữ nguyên thiết lập bảo vệ và dùng gói ZIP.
+## Cài đặt từ ZIP
 
-## Code signing policy
+1. Tải **Kenamic-Windows11-x64.zip** ở trên. Bấm chuột phải vào tệp và chọn **Extract All / Giải nén tất cả**.
+2. Mở thư mục vừa giải nén và bấm đúp **Cai-dat-Kenamic.cmd**. Nếu Windows ẩn phần mở rộng, tên hiện ra là **Cai-dat-Kenamic**.
+3. Chọn tùy chỉnh rồi bấm **Cài đặt và mở**. Nếu đã mở Kenamic, hãy thoát trước khi cài đè.
 
-Kenamic đã tích hợp quy trình yêu cầu ký qua SignPath trên [GitHub Actions](https://github.com/heiung/dynamic-island/actions/workflows/windows.yml). Việc ký bằng chứng chỉ của SignPath Foundation cần được chấp thuận. Xem [Code signing policy](CODE_SIGNING.md), [Quyền riêng tư](PRIVACY.md) và [giấy phép MIT](LICENSE). Mã và thư viện bên thứ ba giữ giấy phép tương ứng.
+Gói ZIP có sẵn Python và thư viện, cài cho tài khoản hiện tại. Sau khi cài xong, bạn có thể xóa ZIP và thư mục giải nén. Giữ thư mục cài đặt ở `%LOCALAPPDATA%\Programs\Kenamic`.
+
+<details>
+<summary>Mở nhanh trình cài đặt bằng PowerShell</summary>
+
+Dán cả khối dưới vào PowerShell. Lệnh tải gói mới nhất từ GitHub, đối chiếu SHA-256 với thông tin tệp trên GitHub rồi mở giao diện cài đặt. Bạn vẫn chọn tùy chỉnh trước khi cài.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $release = Invoke-RestMethod 'https://api.github.com/repos/heiung/dynamic-island/releases/latest'
+    $file = $release.assets | Where-Object name -eq 'Kenamic-Windows11-x64.zip'
+    $dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+    $zip = Join-Path $dir.FullName 'Kenamic.zip'
+    Invoke-WebRequest -UseBasicParsing -Uri $file.browser_download_url -OutFile $zip
+    if ("sha256:$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash)" -ne $file.digest) { throw 'ZIP hash mismatch' }
+    Expand-Archive -LiteralPath $zip -DestinationPath $dir.FullName
+    Start-Process -FilePath (Join-Path $dir.FullName 'Cai-dat-Kenamic.cmd') -WorkingDirectory $dir.FullName
+}
+```
+
+</details>
+
+Xem [hướng dẫn sử dụng](distribution/Huong-dan-su-dung.txt), [xác minh bản cập nhật](CODE_SIGNING.md), [quyền riêng tư](PRIVACY.md) và [giấy phép MIT](LICENSE). Thư viện bên thứ ba giữ giấy phép tương ứng.
 
 ## Nếu chưa thấy Island
 
-- Nếu chưa thấy màn hình **Hoàn tất**, hãy kiểm tra thông báo của trình cài đặt và Windows Security. Nếu Windows chặn EXE, giữ nguyên thiết lập bảo vệ và lưu lại thông báo lỗi.
+- Nếu chưa thấy màn hình **Đã cài Kenamic**, hãy kiểm tra thông báo của trình cài đặt và Windows Security. Nếu Windows chặn tệp, giữ nguyên thiết lập bảo vệ và lưu lại thông báo lỗi.
 - Nếu cài xong, mở **Kenamic** từ Start. Từ 1.1.1, mở ứng dụng lần thứ hai sẽ đưa bảng điều khiển ra trước. Dùng biểu tượng Kenamic cạnh đồng hồ → **Vị trí** để chuyển màn hình.
 - Thư mục cài mặc định của tài khoản hiện tại là `%LOCALAPPDATA%\Programs\Kenamic`. Nếu gặp lỗi khởi động, kiểm tra tệp `Kenamic.log` tại đây.
 
@@ -31,16 +56,14 @@ python island.py
 
 ## Đóng gói cho máy khác
 
-Sau khi cài thư viện vào `.deps`, dùng Python 3.14 x64 bản đầy đủ để tạo gói ZIP. Bước tạo EXE cần Inno Setup 6 và trình biên dịch C# của .NET Framework 4.x.
+Dùng Python 3.14 x64 và các thư viện trong `.deps`. [GitHub Actions](https://github.com/heiung/dynamic-island/actions/workflows/windows.yml) dùng phiên bản và mã băm cố định trong [windows.lock](distribution/windows.lock).
 
 ```powershell
 python distribution/build.py
-.\distribution\build-exe.ps1
+python distribution/test_archive.py
 ```
 
-Hai tệp đầu ra là `dist/Kenamic-Windows11-x64.zip` và `dist/Kenamic-Setup.exe`. Mặc định bản EXE cục bộ dùng chứng chỉ tự ký và có thể bị Windows chặn. Xem [quy trình phát hành](distribution/RELEASE.md) và [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
-
-![Bốn mùa Hà Nội](hanoi.png)
+Tệp đầu ra là `dist/Kenamic-Windows11-x64.zip`. Xem [quy trình phát hành](docs/RELEASE.md). Ảnh dự án nằm trong [assets](assets/), tiện ích trình duyệt trong [extension](extension/) và bộ kiểm thử trong [tests](tests/).
 
 ## Thời tiết và chất lượng không khí
 
@@ -99,12 +122,16 @@ Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotif
 
 ## Gỡ cài đặt
 
-Tắt **Mở cùng Windows**, chọn **Thoát Kenamic**. Xóa shortcut Kenamic trong Start Menu và gỡ tiện ích Kenamic ở trang quản lý tiện ích nếu đã nạp. Các thư viện Python dành riêng cho Kenamic ở trong thư mục .deps tại đây.
+1. Nhấp chuột phải vào Island và chọn **Thoát Kenamic**.
+2. Trong Start, mở **Gỡ cài đặt Kenamic** và xác nhận. Bạn cũng có thể mở lối tắt cùng tên trong `%LOCALAPPDATA%\Programs\Kenamic`.
+3. Nếu đã thêm tiện ích phụ đề, hãy gỡ riêng tại `chrome://extensions`.
+
+Trình gỡ xóa tệp ứng dụng và các lối tắt của bản ZIP. Cài đặt, khóa cá nhân và lời bài hát được giữ lại. Nếu muốn xóa hết dữ liệu, hãy sao lưu những gì cần giữ rồi xóa thư mục còn lại. Nếu đã cài bằng trình cài đặt Windows đời trước, hãy dùng **Settings → Apps → Installed apps**. Với bản chạy từ mã nguồn, tắt **Mở cùng Windows** trước khi thoát và xóa lối tắt do `install.ps1` tạo.
 
 ## Kiểm tra
 
-- `python tests/updates.py` kiểm tra bảng cập nhật và khôi phục tệp. Thêm `--signed` sau khi ký gói để kiểm tra chữ ký, tính toàn vẹn và giải nén.
-
+- `python tests/updates.py` kiểm tra bảng cập nhật và khôi phục tệp. Thêm `--signed --zip-only` sau khi ký gói để kiểm tra chữ ký, tính toàn vẹn và giải nén.
+- `python tests/idle_card.py` kiểm tra bảng chờ và các nút điều khiển nhạc.
 - `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.
 - `python tests/panel.py` kiểm tra các nút, danh sách đầu ra và chọn lại liên kết với Clipboard mô phỏng.
 - `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của bốn nền.

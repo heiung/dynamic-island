@@ -54,6 +54,6 @@ def preview():
     p.scale(3.2,3.2)
     landscape(p,112,40,0)
     p.end()
-    assert ico.save(str(ROOT/"Kenamic.ico"))
+    assert ico.save(str(ROOT/"tests/preview.ico"))
 preview()
 print("Meter:",b.sound.level())

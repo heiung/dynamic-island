@@ -3,7 +3,6 @@ import base64
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -74,22 +73,19 @@ def test_signed(td):
     bad = json.loads(raw)
     bad["payload"] = base64.b64encode(base64.b64decode(bad["payload"]) + b" ").decode()
     reject(lambda: core.manifest(json.dumps(bad)))
-    if "--zip-only" in sys.argv:
-        assert "setupSha256" not in info
-    else:
-        exe = (root/"dist/Kenamic-Setup.exe").read_bytes()
-        assert hashlib.sha256(exe).hexdigest() == info["setupSha256"]
-        check_authenticode()
+    assert "setupSha256" not in info
     with (root/"dist"/core.ARCHIVE).open("rb") as stream:
         body = core.receive(stream, info, lambda pct: None)
     core.unpack(body, td/"unpacked")
     assert (td/"unpacked/updater.py").read_text(encoding="utf8") == (root/"updater.py").read_text(encoding="utf8")
+    for name in ("wincom.py", "uninstall.py", "Kenamic.ico", "licenses/package-files.txt"):
+        assert (td/"unpacked"/name).is_file()
     assert not (td/"unpacked/preferences.ini").exists()
     with zipfile.ZipFile(io.BytesIO(body)) as z:
         names = set(z.namelist())
         for req in ("Kenamic/island.py", "Kenamic/update_core.py", "Kenamic/updater.py",
                     "Kenamic/air.py", "Kenamic/licenses/LICENSE",
-                    "Kenamic/logo.png", "Kenamic/cover.png",
+                    "Kenamic/wincom.py", "Kenamic/uninstall.py", "Cai-dat-Kenamic.cmd", "Huong-dan-su-dung.txt",
                     "Kenamic/runtime/pythonw.exe", "Kenamic/extension/manifest.json", "Kenamic/Kenamic.ico"):
             assert req in names, req
         for name in ("island.py", "air.py"):
@@ -100,20 +96,6 @@ def test_signed(td):
     reject(lambda: core.validate(body, info))
     reject(lambda: core.receive(io.BytesIO(b"partial"), info, lambda pct: None))
     print("Signature, SHA-256, truncation, tampering and full extraction OK")
-
-
-def check_authenticode():
-    import subprocess
-    # Windows PowerShell must load its own Security module even under PowerShell 7.
-    env = os.environ.copy()
-    env.pop("PSMODULEPATH", None)
-    sig_check = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         "$s=Get-AuthenticodeSignature -LiteralPath 'dist/Kenamic-Setup.exe'; "
-         "if (!$s.TimeStamperCertificate -or $s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -eq $s.SignerCertificate.Issuer) { exit 1 }; "
-         "Write-Output ($s.Status.ToString() + ' ' + $s.SignerCertificate.Subject + ' ' + $s.SignerCertificate.SignatureAlgorithm.FriendlyName)"],
-        cwd=root, env=env, stdout=subprocess.PIPE, text=True, check=True)
-    print("Setup Authenticode:", sig_check.stdout.strip())
 
 
 def test_ui(td):

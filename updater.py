@@ -4,7 +4,6 @@ import sys
 import threading
 import logging
 from datetime import datetime
-from urllib.error import HTTPError, URLError
 from PySide6.QtCore import QObject, QTimer, Signal, QUrl, Qt
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
@@ -46,6 +45,17 @@ class Updates(QObject):
                 def confirm():
                     if args[2] == core.VERSION:
                         (job/"started").touch()
+                        # Older ZIP updaters only replace program files. Create the new
+                        # uninstall shortcut once, without loading COM in the main app.
+                        if (core.ROOT == core.TARGET and (core.ROOT/"Kenamic.lnk").is_file()
+                                and not (core.ROOT/"Gỡ cài đặt Kenamic.lnk").exists()
+                                and not any(core.ROOT.glob("unins*.exe"))):
+                            import subprocess
+                            try:
+                                subprocess.Popen([core.ROOT/"runtime/pythonw.exe", "-B",
+                                                  core.ROOT/"uninstall.py", "--register"], cwd=core.ROOT)
+                            except OSError:
+                                logging.exception("Could not register uninstall shortcut")
                         self.notice("Đã cập nhật " + self.hub.bar.brand, "Phiên bản " + core.VERSION)
                     elif args[2] == "rollback":
                         self.notice("Đã khôi phục bản cũ", "Không thể mở bản cập nhật")
@@ -77,15 +87,17 @@ class Updates(QObject):
         def run():
             try:
                 result = fn()
-            except HTTPError as err:
-                self.result.emit("failed", f"GitHub trả về lỗi HTTP {err.code}. Hãy thử lại hoặc tải từ trang phát hành.")
-            except (URLError, TimeoutError, ConnectionError):
-                self.result.emit("failed", "Không kết nối được GitHub. Hãy thử lại sau.")
             except (ValueError, KeyError, TypeError):
                 self.result.emit("failed", "Gói cập nhật không hợp lệ. Đã dừng cài đặt.")
-            except Exception:
-                logging.exception("Update error")
-                self.result.emit("failed", "Không thể cập nhật. Kiểm tra ổ đĩa và thử lại.")
+            except Exception as err:
+                from urllib.error import HTTPError, URLError
+                if isinstance(err, HTTPError):
+                    self.result.emit("failed", f"GitHub trả về lỗi HTTP {err.code}. Hãy thử lại hoặc tải từ trang phát hành.")
+                elif isinstance(err, (URLError, TimeoutError, ConnectionError)):
+                    self.result.emit("failed", "Không kết nối được GitHub. Hãy thử lại sau.")
+                else:
+                    logging.exception("Update error")
+                    self.result.emit("failed", "Không thể cập nhật. Kiểm tra ổ đĩa và thử lại.")
             else:
                 self.result.emit(kind, result)
         threading.Thread(target=run, daemon=True).start()

@@ -1,42 +1,25 @@
 """Offline, per-user installer. Run using the included interpreter."""
-import os, sys, shutil, subprocess, ctypes
+import sys, shutil, subprocess
 from pathlib import Path
 from PySide6.QtWidgets import (QApplication,QDialog,QVBoxLayout,QLabel,QPushButton,QCheckBox,
                                QMessageBox,QHBoxLayout)
 from PySide6.QtGui import QIcon,QPixmap,QPainter
 from PySide6.QtCore import Qt,QSettings,QUrl
 from PySide6.QtGui import QDesktopServices
-import comtypes.client as cc
-from comtypes.shelllink import ShellLink,IShellLinkW
-from comtypes.persist import IPersistFile
 from scenes import panorama,rounded,R
+from uninstall import TARGET, make_shortcut, register, package_files, running, shortcut, special_folders
 SRC=Path(__file__).resolve().parent
-TARGET=Path(os.environ["LOCALAPPDATA"])/"Programs"/"Kenamic"
-
-def shortcut(path=None):
-    link=cc.CreateObject(ShellLink,interface=IShellLinkW)
-    if path:
-        link.QueryInterface(IPersistFile).Load(str(path),0)
-    return link
-
-def make_shortcut(dest,path):
-    lnk=shortcut()
-    lnk.SetPath(str(dest/"runtime/pythonw.exe"))
-    lnk.SetArguments(f'-B "{dest / "island.py"}"')
-    lnk.SetWorkingDirectory(str(dest))
-    lnk.SetIconLocation(str(dest/"Kenamic.ico"),0)
-    lnk.SetDescription("Kenamic")
-    lnk.QueryInterface(IPersistFile).Save(str(path),True)
 
 def install(dest,folders,history,startup,desktop,offline=False):
     if dest.exists() and not (dest/"island.py").is_file() and any(dest.iterdir()):
         raise OSError("Thư mục đích đang chứa dữ liệu khác. Hãy kiểm tra "+str(dest))
     dest.mkdir(parents=True,exist_ok=True)
-    for sub in ("runtime",".deps","extension","licenses"):
-        shutil.copytree(SRC/sub,dest/sub,dirs_exist_ok=True,ignore=shutil.ignore_patterns("__pycache__","*.pyc"))
-    for path in SRC.iterdir():
-        if path.is_file() and path.name not in ("installer.py","verify.py","preferences.ini",".iqair_key","air_secret.py","air_cache.json"):
-            shutil.copy2(path,dest/path.name)
+    for name in package_files(SRC):
+        target=dest/name
+        if target.resolve()!=target or target.is_symlink() or target.is_dir():
+            raise OSError("Đường dẫn cài đặt không hợp lệ: "+str(target))
+        target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(SRC/name,target)
     (dest/"lyrics").mkdir(exist_ok=True)
     config=dest/"preferences.ini"
     if not config.exists():
@@ -59,17 +42,8 @@ def install(dest,folders,history,startup,desktop,offline=False):
             shutil.copyfile(main,path)
         elif path.is_file() and shortcut(path).GetWorkingDirectory().casefold()==str(dest).casefold():
             path.unlink()
+    register(dest,folders["Programs"])
     return main
-
-def running():
-    k=ctypes.windll.kernel32
-    k.OpenMutexW.restype=ctypes.c_void_p
-    for name in ("Local\\KenamicIslandPlayer_V1",):
-        handle=k.OpenMutexW(0x100000,False,name)
-        if handle:
-            k.CloseHandle(ctypes.c_void_p(handle))
-            return True
-    return False
 
 class Setup(QDialog):
     def __init__(self):
@@ -115,7 +89,7 @@ class Setup(QDialog):
         sub=QLabel("Bốn mùa Hà Nội",art)
         sub.setGeometry(201,53,180,24)
         self.head=label("Cài đặt cho tài khoản này","head")
-        self.note=label("Windows 11 x64  ·  Đã kèm môi trường chạy ngoại tuyến","sub")
+        self.note=label("Windows 11 x64  ·  Không cần cài thêm Python","sub")
         def option(text,checked):
             box=QCheckBox(text)
             box.setChecked(checked)
@@ -165,8 +139,7 @@ class Setup(QDialog):
         self.go.setText("Đang cài…")
         QApplication.processEvents()
         try:
-            shell=cc.CreateObject("WScript.Shell",dynamic=True)
-            folders={k:Path(shell.SpecialFolders.Item(k)) for k in ("Startup","Desktop","Programs")}
+            folders=special_folders()
             install(TARGET,folders,self.history.isChecked(),self.startup.isChecked(),self.desktop.isChecked(),self.offline.isChecked())
             launch=subprocess.Popen([str(TARGET/"runtime/pythonw.exe"),"-B",str(TARGET/"island.py")],cwd=TARGET)
             try:
@@ -184,7 +157,7 @@ class Setup(QDialog):
         for field in (self.startup,self.desktop,self.history,self.offline,self.privacy):
             field.hide()
         self.head.setText("Đã cài Kenamic")
-        self.note.setText("Nếu có ô thời tiết, hãy tắt Widgets trong cài đặt thanh tác vụ. Đặt các biểu tượng ở giữa để chừa chỗ bên trái.")
+        self.note.setText("Mở Kenamic từ Start. Khi cần gỡ, thoát ứng dụng rồi tìm “Gỡ cài đặt Kenamic” trong Start.")
         self.info.setText("Để hiện phụ đề, mở chrome://extensions trong Cốc Cốc hoặc Chrome. Bật chế độ nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục extension bên dưới. Sau đó tải lại các tab nhạc.")
         self.installpath.setText(str(TARGET/"extension"))
         self.installpath.setTextInteractionFlags(Qt.TextSelectableByMouse)

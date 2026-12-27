@@ -18,4 +18,4 @@ Tiện ích trình duyệt tùy chọn đọc thông tin bài hát, lời, phụ
 
 ## Gỡ và xóa dữ liệu
 
-Thoát Kenamic và gỡ tiện ích trình duyệt. Với bản EXE, gỡ từ Settings → Apps. Với bản ZIP, tắt mở cùng Windows và xóa các lối tắt. Sao lưu tệp lời nếu cần rồi xóa thư mục cài đặt của Kenamic để xóa thông tin còn lại. Câu hỏi chung có thể gửi qua [GitHub Issues](https://github.com/heiung/dynamic-island/issues). Không đăng khóa, tọa độ hay dữ liệu cá nhân lên trang công khai.
+Thoát Kenamic, mở **Gỡ cài đặt Kenamic** trong Start và gỡ tiện ích trình duyệt nếu đã thêm. Trình gỡ của bản ZIP giữ lại tùy chỉnh, khóa cá nhân, lời bài hát và các tệp ngoài gói. Để xóa hẳn dữ liệu, hãy sao lưu những gì cần giữ rồi xóa thư mục cài đặt còn lại và biến môi trường `IQAIR_API_KEY` nếu có. Câu hỏi chung có thể gửi qua [GitHub Issues](https://github.com/heiung/dynamic-island/issues). Không đăng khóa, tọa độ hay dữ liệu cá nhân lên trang công khai.

@@ -6,21 +6,25 @@ from PySide6.QtCore import Qt,QPoint,QRect,QTimer
 from PySide6.QtGui import QColor,QPen,QPixmap
 from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QHBoxLayout,QVBoxLayout,
     QLabel,QPushButton,QSlider,QWidget,QScrollArea)
-from pycaw.pycaw import AudioUtilities
+import wincom
 from scenes import R,rounded,font,label,color,panorama,dissolved_panorama,gradient,spot,THEMES,APP_NAME
 from panel_ui import WHITE,SOFT,ACCENTS,painter,box,glyph,hover,init,Action,theme_of
 
 def sessions():
     groups={}
-    for session in AudioUtilities.GetAllSessions():
+    with wincom.coinit():
+        enum=wincom.AudioEnumerator()
         try:
-            if not session.Process:
-                continue
-            name=session.Process.name().removesuffix(".exe")
-            name={"browser":"Cốc Cốc","chrome":"Chrome","msedge":"Edge","spotify":"Spotify"}.get(name.lower(),name)
-            groups.setdefault(name,[]).append(session.SimpleAudioVolume)
-        except Exception:
-            continue
+            for proc_file,vol in enum.audio_sessions():
+                try:
+                    name=proc_file.removesuffix(".exe")
+                    name={"browser":"Cốc Cốc","chrome":"Chrome","msedge":"Edge","spotify":"Spotify"}.get(name.lower(),name)
+                    groups.setdefault(name,[]).append(vol)
+                except Exception:
+                    vol.close()
+                    continue
+        finally:
+            enum.close()
     return groups
 
 class VolumeSlider(QSlider):
@@ -299,6 +303,12 @@ class Mixer(QDialog):
         if e.button()==Qt.LeftButton:
             self._press=None
         super().mouseReleaseEvent(e)
+
+    def hideEvent(self,e):
+        self.cached=None
+        self.season=None
+        super().hideEvent(e)
+        wincom.trim_memory()
 
 class SleepTimer:
     def __init__(self,bar):

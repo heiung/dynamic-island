@@ -1,5 +1,4 @@
 """Automatic Windows GPS + IQAir AirVisual v2 weather and AQI service and panel UI."""
-import asyncio
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 import json
@@ -9,9 +8,6 @@ from pathlib import Path
 import random
 import threading
 from time import monotonic
-import urllib.error
-import urllib.parse
-import urllib.request
 import os
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
@@ -330,6 +326,9 @@ async def read_gps():
 
 
 def fetch_iqair(lat, lon, key):
+    import urllib.error
+    import urllib.parse
+    import urllib.request
     if not key:
         raise ValueError("Chưa có khóa IQAir trong bản cài đặt.")
     qkey = urllib.parse.quote(key, safe="")
@@ -518,6 +517,7 @@ class AirService(QObject):
         self.updated.emit()
 
         def worker():
+            import asyncio
             try:
                 status, lat, lon = asyncio.run(read_gps())
                 if status == "denied":

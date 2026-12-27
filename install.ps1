@@ -14,7 +14,7 @@ $link = $shell.CreateShortcut($shortcutPath)
 $link.TargetPath = $pythonw
 $link.Arguments = '"'+$program+'"'
 $link.WorkingDirectory = $PSScriptRoot
-$link.IconLocation = (Join-Path $PSScriptRoot 'Kenamic.ico') + ',0'
+$link.IconLocation = (Join-Path $PSScriptRoot 'assets/Kenamic.ico') + ',0'
 $link.Description = 'Kenamic'
 $link.Save()
 foreach($folder in @('Startup','Programs')){

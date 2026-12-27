@@ -1,6 +1,7 @@
 import os
 import json
 from urllib.parse import quote
+from dataclasses import replace
 from datetime import date
 from collections import deque
 from hashlib import sha256
@@ -30,7 +31,7 @@ if __name__=="__main__":
 
 from PySide6.QtWidgets import QApplication,QWidget,QMenu,QSystemTrayIcon,QFileDialog,QMessageBox,QInputDialog
 from PySide6.QtCore import Qt,QTimer,QSettings,QUrl,QPoint
-from PySide6.QtGui import QIcon,QCursor,QDesktopServices,QImageReader
+from PySide6.QtGui import QIcon,QCursor,QDesktopServices,QImageReader,QImage,QPixmapCache
 from scenes import *
 from controls import player
 from media import Media, Track, Sound, matching
@@ -39,9 +40,10 @@ from lyrics import Lyrics,FORMATS
 from extras import Mixer,SleepTimer,anchor,pin,restore,limit
 from hub import Hub
 from air import draw_weather_icon, aqi_meta
+import wincom
 
 FLAGS=Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.WindowDoesNotAcceptFocus
-QImageReader.setAllocationLimit(32)
+QImageReader.setAllocationLimit(16)
 
 def layer(w,h,dpr):
     pix=QPixmap(round(w*dpr),round(h*dpr))
@@ -122,6 +124,11 @@ class Card(Surface):
             self.move(anchor(self,self.bar))
             self.show()
             on_top(self)
+
+    def hideEvent(self,e):
+        self.background=None
+        self.cache_id=None
+        super().hideEvent(e)
 
     def paintEvent(self,event):
         p=QPainter(self)
@@ -248,7 +255,7 @@ class Island(Surface):
         self.dock_rect=None
         self.last_layout=None
         self.layout_watch=QTimer(self)
-        self.layout_watch.setInterval(1800)
+        self.layout_watch.setInterval(4000)
         self.layout_watch.timeout.connect(self.check_layout)
         self.mixer=None
         self.sleep=SleepTimer(self)
@@ -264,6 +271,8 @@ class Island(Surface):
         self.info=self.line=self.old=""
         self.changed=self.last=now()
         self.art=QPixmap()
+        self._art_digest=None
+        self._last_hover=False
         self.track=Track()
         self.media=Media()
         self.media.update.connect(self.receive)
@@ -288,7 +297,8 @@ class Island(Surface):
         self.hub.start()
         self.dock.start()
         self.layout_watch.start()
-        self.timer.start(45)
+        self.timer.start(125)
+        QTimer.singleShot(3500,wincom.trim_memory)
 
     def check_layout(self):
         # Explorer can be late, unavailable or blocked in UI Automation.
@@ -452,11 +462,21 @@ class Island(Surface):
         if self.track.title!=track.title:
             self.card.title_start=now()
             self.card.drag=None
-        if self.track.art!=track.art:
+        if track.art:
+            digest=sha256(track.art).digest()
+            if digest!=self._art_digest:
+                img=QImage.fromData(track.art)
+                if not img.isNull() and max(img.width(),img.height())>160:
+                    img=img.scaled(160,160,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+                self.art=QPixmap.fromImage(img) if not img.isNull() else QPixmap()
+                self.accent=palette(self.art) if self.auto_color else None
+                self._art_digest=digest
+        elif not track.title or (self.track.title!=track.title and self.track.artist!=track.artist):
             self.art=QPixmap()
-            if track.art:
-                self.art.loadFromData(track.art)
-            self.accent=palette(self.art) if self.auto_color else None
+            self._art_digest=None
+            self.accent=None
+        if track.art:
+            track=replace(track,art=b"")
         changed=bool(track.title)!=bool(self.track.title)
         self.track=track
         if changed:
@@ -514,6 +534,7 @@ class Island(Surface):
             self.leave_at=t
         elif t-self.leave_at>.28:
             card.target=0
+        hovering=self.underMouse()
         if card.isVisible():
             card.amount=card.target+(card.amount-card.target)*exp(-24*dt)
             if abs(card.amount-card.target)<.012:
@@ -521,7 +542,7 @@ class Island(Surface):
             card.setWindowOpacity(card.amount)
             if card.amount==0:
                 card.hide()
-            else:
+            elif card.amount!=card.target or self.track.playing or not self.reduce or card.drag is not None:
                 card.update()
         value=self.text()
         if value!=self.line:
@@ -532,9 +553,14 @@ class Island(Surface):
                 self.angle=(self.angle+dt*42)%360
             lvl=self.sound.level() if self.track.playing else 0
             self.power=max(lvl,self.power*exp(-8*dt))
-        quick=((self.track.playing or self.hub.event) and not self.reduce) or t-self.changed<.3 or card.amount!=card.target
-        self.timer.setInterval(31 if quick else (110 if self.reduce else 68))
-        self.update()
+        need_pill_paint=((not self.reduce) or (t-self.changed<.3) or bool(self.hub.event)
+                         or self.track.playing or (t<self.notice_end)
+                         or (hovering!=self._last_hover) or (value!=self.line))
+        self._last_hover=hovering
+        quick=((self.track.playing or bool(self.hub.event)) and not self.reduce) or t-self.changed<.3 or card.amount!=card.target
+        self.timer.setInterval(38 if quick else (80 if (hovering or card.isVisible()) and not self.reduce else (150 if self.reduce else 125)))
+        if need_pill_paint:
+            self.update()
 
     def paintEvent(self,event):
         p=QPainter(self)
@@ -623,13 +649,13 @@ class Island(Surface):
             if show_air:
                 avail=right-left
                 f_brand=font(16,700)
-                fm_b=QFontMetricsF(f_brand)
+                fm_b=metrics(16,700)
                 f_sep=font(15,600)
-                fm_s=QFontMetricsF(f_sep)
+                fm_s=metrics(15,600)
                 f_t=font(13,600)
-                fm_t=QFontMetricsF(f_t)
+                fm_t=metrics(13,600)
                 f_a=font(13,650)
-                fm_a=QFontMetricsF(f_a)
+                fm_a=metrics(13,650)
                 t_str=f"{reading.temp}°"
                 a_str=str(reading.aqius)
                 w_sep=fm_s.horizontalAdvance("·")
@@ -687,7 +713,7 @@ class Island(Surface):
             u=max(0,1-elapsed/.21)**3
             active=bool(tr.title) or now()<self.notice_end
             p.setFont(font(14 if active else 16,600 if active else 700))
-            fm=QFontMetricsF(p.font())
+            fm=metrics(14 if active else 16,600 if active else 700)
             cy=h/2-(2 if tr.duration else 0)
             for text,shift,alpha in ((self.old,u-1,u),(self.line,u,1-u)):
                 if not text or alpha<.005:
@@ -883,7 +909,8 @@ class Island(Surface):
         self.card.hide()
         self.card.target=self.card.amount=0
         m=QMenu()
-        m.setStyleSheet("""QMenu{background:#19202e;color:#f8f9ff;padding:6px;border:1px solid #39455b;border-radius:12px;font:13px 'Segoe UI Variable Display','Segoe UI';}
+        m.setFont(font(13,400))
+        m.setStyleSheet("""QMenu{background:#19202e;color:#f8f9ff;padding:6px;border:1px solid #39455b;border-radius:12px;}
         QMenu::item{padding:7px 22px;border-radius:7px;}
         QMenu::item:selected{background:#2d3c56;}
         QMenu::separator{height:1px;background:#2b3548;margin:5px 8px;}""")
@@ -957,7 +984,9 @@ class Island(Surface):
             autorun(startup.isChecked())
 
 def icon_file():
-    return ROOT/"Kenamic.ico"
+    # Older updaters and existing Windows shortcuts expect the icon at the package root.
+    packaged=ROOT/"Kenamic.ico"
+    return packaged if packaged.is_file() else ROOT/"assets/Kenamic.ico"
 
 def shortcut_name():
     return "Kenamic.lnk"
@@ -986,6 +1015,7 @@ def main():
             k.SetEvent(event)
         return
     app=QApplication(sys.argv)
+    QPixmapCache.setCacheLimit(2048)
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(QIcon(str(icon_file())))
     bar=Island()
@@ -1000,6 +1030,7 @@ def main():
     app.exec()
     bar.hub.stop()
     bar.dock.stopping=bar.media.stopping=True
+    bar.sound.close()
     bar.tray.hide()
 
 if __name__=="__main__":

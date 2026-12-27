@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QWidget,QPushButton,
 from hardware import Hardware,battery_for
 from alerts import History,Downloads,Zalo
 from extras import anchor
-from scenes import R,P,font,label,color,spot
+import wincom
+from scenes import R,P,font,icon_font,metrics,label,color,spot
 from updater import Updates,UpdatePage
 from air import AirService,AirPage,LocationConsentOverlay,aqi_meta
 
@@ -63,6 +64,8 @@ class Hub(QObject):
         self.data={}
         self.panel=None
         self.hardware=Hardware()
+        self.hardware.want_brightness=lambda: self.panel is not None
+        self.hardware.panel_visible=lambda: bool(self.panel and self.panel.isVisible())
         self.hardware.updated.connect(self.status)
         self.hardware.problem.connect(self.hardware_error)
         self.downloads=Downloads(self)
@@ -83,18 +86,28 @@ class Hub(QObject):
         self.timer.timeout.connect(self.tick)
         self.timer.setInterval(250)
 
+    def _sync_timer(self):
+        need=bool(self.event) or bool(self.focus.end) or bool(
+            self.panel and self.panel.isVisible() and self.panel.pages.currentIndex()==2)
+        if need:
+            if not self.timer.isActive():
+                self.timer.start()
+        elif self.timer.isActive():
+            self.timer.stop()
+
     def start(self):
         self.zalo.enabled=self.bar.settings.value("zalo",True,type=bool)
         self.zalo.start()
         self.hardware.start()
         self.downloads.start(self.bar.settings.value("downloads",""))
         self.history.set_enabled(self.bar.settings.value("history",False,type=bool))
-        self.timer.start()
+        self._sync_timer()
         self.updates.start()
         self.air.start()
 
     def stop(self):
-        self.hardware.done=self.zalo.done=True
+        self.hardware.done=True
+        self.zalo.stop()
         self.timer.stop()
         self.updates.schedule.stop()
         self.air.stop()
@@ -131,6 +144,7 @@ class Hub(QObject):
         self.panel.show()
         self.panel.raise_()
         self.panel.activateWindow()
+        self._sync_timer()
 
     def alert(self,kind,title,detail,action=None):
         event=(kind,title,detail,action)
@@ -146,13 +160,17 @@ class Hub(QObject):
         self.bar.card.hide()
         self.bar.card.amount=self.bar.card.target=0
         self.bar.update()
+        self._sync_timer()
 
     def dismiss(self):
         self.event=None
+        self._veil_pix=None
+        self._veil_key=None
         if self.queue:
             self.alert(*self.queue.popleft())
         else:
             self.bar.apply_width()
+            self._sync_timer()
 
     def activate(self):
         action=self.event[3]
@@ -170,6 +188,7 @@ class Hub(QObject):
             self.alert("focus",self.focus.stage(),self.focus.text()+"  ·  Phiên "+str(self.focus.round))
         if self.panel and self.panel.isVisible():
             self.panel.refresh_focus()
+        self._sync_timer()
 
     def downloaded(self,path):
         self.alert("file","Đã tải xong",path.name,lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))))
@@ -224,8 +243,8 @@ class Hub(QObject):
         kind,title,detail,_=self.event
         if kind=="update" and self.updates.phase=="downloading":
             return 308
-        tw=max(QFontMetricsF(font(12.5,700)).horizontalAdvance(title),
-               QFontMetricsF(font(11.8,500)).horizontalAdvance(detail))
+        tw=max(metrics(12.5,700).horizontalAdvance(title),
+               metrics(11.8,500).horizontalAdvance(detail))
         return min(340,max(260,round(48+tw+112)))
 
     def draw(self,p,w,h):
@@ -277,10 +296,8 @@ class Hub(QObject):
         p.setPen(Qt.NoPen)
         p.setBrush(color(accent,.20 if docked else .21))
         p.drawEllipse(P(cx,h/2),14*scale,14*scale)
-        f=font(round((14.5 if docked else 15)*scale))
-        if kind!="zalo":
-            f.setFamily("Segoe Fluent Icons")
-        p.setFont(f)
+        fsize=round((14.5 if docked else 15)*scale)
+        p.setFont(font(fsize) if kind=="zalo" else icon_font(fsize))
         p.setPen(QColor(accent))
         p.drawText(R(cx-16,0,32,h),Qt.AlignCenter,symbol)
         if kind=="update" and self.updates.phase=="downloading":
@@ -383,6 +400,7 @@ class Panel(QDialog):
             b.setChecked(i==j)
         move_to(self.strip,i)
         self.refresh_focus()
+        self.hub._sync_timer()
 
     def start_rename(self):
         self.rename_overlay.open(self.hub.bar.brand)
@@ -496,14 +514,17 @@ class Panel(QDialog):
     def toggle(self):
         self.hub.focus.toggle()
         self.refresh_focus()
+        self.hub._sync_timer()
 
     def reset(self):
         self.hub.focus.stop()
         self.refresh_focus()
+        self.hub._sync_timer()
 
     def next(self):
         self.hub.focus.advance()
         self.refresh_focus()
+        self.hub._sync_timer()
 
     def history_toggle(self,enabled):
         self.hub.history.set_enabled(enabled)
@@ -538,12 +559,22 @@ class Panel(QDialog):
             return
         super().reject()
 
+    def showEvent(self,e):
+        super().showEvent(e)
+        if self.hub.data.get("brightness") is None:
+            self.hub.hardware.request("refresh")
+        self.hub._sync_timer()
+
     def hideEvent(self,e):
         if self.rename_overlay.isVisible():
             self.rename_overlay.hide()
         if self.consent_overlay.isVisible():
             self.consent_overlay.hide()
+        self.backdrop.cached=None
+        self.backdrop.season=None
         super().hideEvent(e)
+        self.hub._sync_timer()
+        wincom.trim_memory()
 
     def changeEvent(self,e):
         from PySide6.QtCore import QEvent
