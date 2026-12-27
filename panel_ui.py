@@ -226,13 +226,13 @@ class Tabs(QWidget):
         self.pos_anim=0.
         self.motion=tween(self)
         self.buttons=[]
-        for i,name in enumerate(("Thiết bị","Pomodoro","Clipboard","Cập nhật")):
+        for i,name in enumerate(("Thiết bị","Không khí","Pomodoro","Clipboard","Cập nhật")):
             button=QPushButton(name,self)
             button.setCheckable(True)
             init(button,name)
-            button.setGeometry(3+90*i,3,90,32)
+            button.setGeometry(3+72*i,3,72,32)
             button.clicked.connect(lambda checked=False,i=i:owner.tab(i))
-            button.setStyleSheet("""QPushButton{background:transparent;border:0;color:#b1bcce;font:600 13px 'Segoe UI';}
+            button.setStyleSheet("""QPushButton{background:transparent;border:0;color:#b1bcce;font:600 12px 'Segoe UI';}
             QPushButton:checked,QPushButton:hover{color:white;}
             QPushButton:focus{border:1px solid #93a4c2;border-radius:11px;}""")
             self.buttons.append(button)
@@ -240,8 +240,8 @@ class Tabs(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         box(p,R(0,0,366,38),14,color("#000000",.29))
-        x=3+90*self.pos_anim
-        box(p,R(x+.5,3.5,89,31),11,color("#ffffff",.15),color(WHITE,.09))
+        x=3+72*self.pos_anim
+        box(p,R(x+.5,3.5,71,31),11,color("#ffffff",.15),color(WHITE,.09))
         p.end()
 
 class Toggle(QCheckBox):
@@ -351,7 +351,7 @@ class Page(QWidget):
             for y in (58,241,289):
                 p.fillRect(R(46,y,305,.85),color(WHITE,.095))
             p.fillRect(R(180,71,1,38),color(WHITE,.11))
-        elif self.page==1:
+        elif self.page==2:
             f=self.panel.hub.focus
             accent=ACCENTS[self.panel.hub.bar.theme]
             spot(p,183,111,102,accent,.09)
@@ -367,7 +367,7 @@ class Page(QWidget):
             for i in range(4):
                 box(p,R(157+i*14,150,10,5),2.5,accent if i<=(f.round-1)%4 else color(WHITE,.18))
             label(p,R(0,298,366,25),"25 phút tập trung  ·  5 phút nghỉ  ·  Nghỉ dài sau 4 phiên",12,450,SOFT,True)
-        else:
+        elif self.page==3:
             box(p,R(0,0,366,47),15,color(WHITE,.064))
             hist=self.panel.hub.history
             if not hist.items:

@@ -13,6 +13,7 @@ from alerts import History,Downloads,Zalo
 from extras import anchor
 from scenes import R,P,font,label,color
 from updater import Updates,UpdatePage
+from air import AirService,AirPage,LocationConsentOverlay,aqi_meta
 
 class Pomodoro:
     def __init__(self):
@@ -71,6 +72,9 @@ class Hub(QObject):
         self.zalo.fallback.connect(self.open_zalo)
         self.history=History(self)
         self.updates=Updates(self)
+        self.air=AirService(self)
+        self.air.updated.connect(self.air_updated)
+        self.air.alert_aqi.connect(self.air_alert)
         self.queue=deque(maxlen=8)
         self.event=None
         self.start_time=0
@@ -87,12 +91,25 @@ class Hub(QObject):
         self.history.set_enabled(self.bar.settings.value("history",False,type=bool))
         self.timer.start()
         self.updates.start()
+        self.air.start()
 
     def stop(self):
         self.hardware.done=self.zalo.done=True
         self.timer.stop()
         self.updates.schedule.stop()
+        self.air.stop()
         self.history.clear()
+
+    def air_updated(self):
+        self.bar.apply_width()
+        self.bar.update()
+        self.bar.card.update()
+        if self.panel:
+            self.panel.air_page.refresh()
+
+    def air_alert(self,reading):
+        _,lbl,tip=aqi_meta(reading.aqius)
+        self.alert("air",f"AQI {reading.aqius} · {lbl}",f"{reading.city} · {tip}",lambda:self.show(1))
 
     def hardware_error(self,message):
         if self.panel:
@@ -104,7 +121,7 @@ class Hub(QObject):
         self.bar.card.amount=self.bar.card.target=0
         if not self.panel:
             self.panel=Panel(self)
-        if self.panel.isVisible() and index==self.panel.pages.currentIndex() and index!=3:
+        if self.panel.isVisible() and index==self.panel.pages.currentIndex() and index!=4:
             self.panel.hide()
             return
         self.hardware.request("refresh")
@@ -205,6 +222,7 @@ class Hub(QObject):
         kind,title,detail,_=self.event
         accent,symbol={"audio":("#8de6fe","\ue7f6"),"file":("#89f0c6","\ue896"),
             "update":("#9bdcff","\ue895"),
+            "air":("#ff7675","\ue7ba"),
             "zalo":("#8dc6ff","Z"),"focus":("#ffac92","\ue916"),
             "battery":("#ffba79","\ue850"),"mic":("#f9bbec","\ue720")}[kind]
         elapsed=monotonic()-self.start_time
@@ -282,11 +300,12 @@ class Panel(QDialog):
         self.path=Action(dev,(0,194,366,47),"Thư mục tải",self.folder,0xe896)
         self.zalo=Toggle(dev,242,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd)
         self.rename_btn=Action(dev,(0,290,366,47),"Tên hiển thị",self.start_rename,0xe70f,tint="accent")
-        focus=Page(self,1)
+        self.air_page=AirPage(self)
+        focus=Page(self,2)
         self.play=Action(focus,(109,226,148,43),"Bắt đầu",self.toggle,0xe768,"primary")
         self.skip=Action(focus,(270,226,43,43),"Tiếp theo",self.next,0xe893,"circle")
         self.restart=Action(focus,(53,226,43,43),"Đặt lại",self.reset,0xe72c,"circle")
-        clips=Page(self,2)
+        clips=Page(self,3)
         self.enabled=Toggle(clips,0,"Lịch sử sao chép",hub.history.enabled,self.history_toggle,0xe8c8)
         self.list=QListWidget(clips)
         self.list.setGeometry(0,58,366,232)
@@ -310,6 +329,7 @@ class Panel(QDialog):
         self.refresh_list()
         self.last_out=None
         self.update_page=UpdatePage(self)
+        self.consent_overlay=LocationConsentOverlay(self)
         self.rename_overlay=RenameOverlay(self)
         self.refresh_brand()
         self.tab(0)
@@ -317,8 +337,12 @@ class Panel(QDialog):
     def tab(self,i):
         if self.rename_overlay.isVisible():
             self.rename_overlay.hide()
+        if self.consent_overlay.isVisible():
+            self.consent_overlay.hide()
         self.pages.setCurrentIndex(i)
-        if i==3 and self.hub.updates.phase=="idle":
+        if i==1:
+            self.air_page.on_open()
+        if i==4 and self.hub.updates.phase=="idle":
             self.hub.updates.check()
         for j,b in enumerate(self.tabs):
             b.setChecked(i==j)
@@ -348,6 +372,8 @@ class Panel(QDialog):
         self.play.update()
         self.update_page.action.update()
         self.rename_overlay.refresh_theme()
+        self.air_page.update()
+        self.consent_overlay.update()
         for i in range(self.pages.count()):
             self.pages.widget(i).update()
         self.update()
@@ -428,7 +454,7 @@ class Panel(QDialog):
 
     def refresh_focus(self):
         f=self.hub.focus
-        self.pages.widget(1).update()
+        self.pages.widget(2).update()
         self.play.icon_id=0xe769 if f.end else 0xe768
         self.play.setText("Tạm dừng" if f.end else "Tiếp tục" if f.left else "Bắt đầu")
         self.play.setAccessibleName(self.play.text())
@@ -455,7 +481,7 @@ class Panel(QDialog):
         history=self.hub.history
         self.list.setVisible(bool(history.items))
         self.clear_btn.setVisible(bool(history.items))
-        self.pages.widget(2).update()
+        self.pages.widget(3).update()
         for _,v in history.items:
             if isinstance(v,str):
                 item=QListWidgetItem(" ".join(v[:140].split()))
@@ -474,15 +500,24 @@ class Panel(QDialog):
         if self.rename_overlay.isVisible():
             self.rename_overlay.cancel()
             return
+        if self.consent_overlay.isVisible():
+            self.consent_overlay.hide()
+            return
         super().reject()
 
     def hideEvent(self,e):
         if self.rename_overlay.isVisible():
             self.rename_overlay.hide()
+        if self.consent_overlay.isVisible():
+            self.consent_overlay.hide()
         super().hideEvent(e)
 
     def changeEvent(self,e):
         from PySide6.QtCore import QEvent
-        if e.type()==QEvent.ActivationChange and not self.isActiveWindow() and not QApplication.activePopupWidget() and not QApplication.activeModalWidget():
-            self.hide()
+        if e.type()==QEvent.ActivationChange:
+            if self.isActiveWindow():
+                if self.pages.currentIndex()==1:
+                    self.hub.air.recheck_if_needed()
+            elif not QApplication.activePopupWidget() and not QApplication.activeModalWidget():
+                self.hide()
         super().changeEvent(e)

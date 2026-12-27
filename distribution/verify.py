@@ -35,15 +35,17 @@ if len(sys.argv)==1:
         assert not QSettings(str(prefix/"preferences.ini"),QSettings.IniFormat).value("history",True,type=bool)
     print("Installer, relocation, update, shortcuts and settings verified.")
 else:
-    import island, comtypes, asyncio
+    import island, air, air_secret, comtypes, asyncio
     from hub import Panel
     from hardware import endpoints,display,power
     from media import Manager
     from desktop import Dock
-    import winrt.windows.media.control, pycaw, psutil, PySide6
+    import winrt.windows.media.control, winrt.windows.devices.geolocation, pycaw, psutil, PySide6
     import threading
-    assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (pycaw,psutil,comtypes,PySide6,island,winrt.windows.media.control))
+    assert all(Path(pkg.__file__).resolve().is_relative_to(source) for pkg in (pycaw,psutil,comtypes,PySide6,island,air,air_secret,winrt.windows.media.control,winrt.windows.devices.geolocation))
+    assert bool(air.api_key())
     b=island.Island()
+    b.settings.setValue("location_consent","deny")
     assert b.settings.value("history",False,type=bool)
     b.hub.panel=Panel(b.hub)
     for i in range(4):
@@ -51,7 +53,7 @@ else:
         assert not b.grab().isNull()
         b.card.amount=1
         assert not b.card.grab().isNull()
-    for i in range(3):
+    for i in range(5):
         b.hub.panel.tab(i)
         assert not b.hub.panel.grab().isNull()
     dock=[]

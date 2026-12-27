@@ -23,7 +23,7 @@ a.sync()
 print("Brightness",data["brightness"],"output count",len(out),"mute",data["mute"])
 assert not h.event
 a.grab().save(str(ROOT/"devices.png"))
-a.tab(1)
+a.tab(2)
 a.toggle()
 assert h.focus.remaining() in (1499,1500)
 a.grab().save(str(ROOT/"tests/focus.png"))
@@ -40,7 +40,7 @@ h.focus.rest=False
 h.focus.advance()
 assert h.focus.remaining() in (899,900)
 a.reset()
-a.tab(2)
+a.tab(3)
 a.grab().save(str(ROOT/"tests/clipboard.png"))
 mime=QMimeData()
 mime.setText("Example")
@@ -97,7 +97,7 @@ assert h.event[0]=="zalo"
 h.activate()
 assert h.zalo.actions.get_nowait()=="Demo"
 print("Battery, mic, connection and Zalo action routing OK")
-for docked,size in ((True,(216,47)),(False,(188,38))):
+for docked,size in ((True,(216,47)),(True,(304,47)),(False,(188,38)),(False,(274,38))):
     for i in range(4):
         b.theme=i
         b.docked=docked

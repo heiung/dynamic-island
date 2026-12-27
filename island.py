@@ -38,6 +38,7 @@ from desktop import Dock,fullscreen,on_top,animations
 from lyrics import Lyrics,FORMATS
 from extras import Mixer,SleepTimer,anchor,pin,restore,limit
 from hub import Hub
+from air import draw_weather_icon, aqi_meta
 
 FLAGS=Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.WindowDoesNotAcceptFocus
 QImageReader.setAllocationLimit(32)
@@ -147,7 +148,39 @@ class Card(Surface):
             player(self,p)
         else:
             label(p,R(210,24,211,34),b.brand,24,700)
-            label(p,R(211,58,211,22),"Chưa phát nhạc",14,500,color("white",.80))
+            reading=b.hub.air.reading
+            if reading is not None:
+                c_hex,_,_=aqi_meta(reading.aqius)
+                cx=210.0
+                cy=69.0
+                draw_weather_icon(p,cx+8.0,cy,reading.icon,16)
+                cx+=21.0
+                f_wx=font(13,500)
+                fm_wx=QFontMetricsF(f_wx)
+                txt_wx=f"{reading.temp}°C · {reading.humidity}%"
+                w_wx=fm_wx.horizontalAdvance(txt_wx)
+                p.setFont(f_wx)
+                p.setPen(color("white",.88))
+                p.drawText(R(cx,cy-12,w_wx+2.0,24),Qt.AlignVCenter|Qt.AlignLeft,txt_wx)
+                cx+=w_wx+8.0
+                w_sep=fm_wx.horizontalAdvance("·")
+                p.setPen(color("white",.36))
+                p.drawText(R(cx,cy-12,w_sep,24),Qt.AlignCenter,"·")
+                cx+=w_sep+8.0
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(c_hex))
+                p.drawEllipse(P(cx+3.1,cy),3.1,3.1)
+                cx+=6.2+6.0
+                f_aqi=font(13,600)
+                fm_aqi=QFontMetricsF(f_aqi)
+                txt_aqi=f"AQI {reading.aqius} · {reading.short_city}"
+                w_aqi=fm_aqi.horizontalAdvance(txt_aqi)
+                p.setFont(f_aqi)
+                p.setPen(QColor(c_hex))
+                p.drawText(R(cx,cy-12,w_aqi+2.0,24),Qt.AlignVCenter|Qt.AlignLeft,txt_aqi)
+                self.hit["air"]=R(206,55,216,26)
+            else:
+                label(p,R(211,58,211,22),"Chưa phát nhạc",14,500,color("white",.80))
             for i,name in enumerate(("YouTube","Spotify")):
                 x=209+i*109
                 r=R(x,91,102,35)
@@ -203,6 +236,8 @@ class Card(Surface):
             self.bar.choose(int(k))
         elif k in ("YouTube","Spotify"):
             QDesktopServices.openUrl(QUrl("https://www.youtube.com/" if k=="YouTube" else "https://open.spotify.com/"))
+        elif k=="air":
+            self.bar.hub.show(1)
         elif k=="heart":
             self.bar.toggle_favorite()
         elif k=="search":
@@ -293,13 +328,20 @@ class Island(Surface):
         self.place(*(self.dock_rect or (0,0,0)))
         self.hub.show()
 
+    def idle_width(self,docked=None):
+        d=self.docked if docked is None else docked
+        has_air=self.hub.air.reading is not None and not self.hub.focus.active()
+        if d:
+            return 304 if has_air else 216
+        return 274 if has_air else 188
+
     def apply_width(self):
         if getattr(self,"room",176)<56 or self.moving:
             return
         if self.docked:
-            wanted=340 if self.track.title or self.hub.event else 216
+            wanted=340 if self.track.title or self.hub.event else self.idle_width(True)
         else:
-            wanted=334 if self.track.title or self.hub.event else 188
+            wanted=334 if self.track.title or self.hub.event else self.idle_width(False)
         self.resize(min(wanted,getattr(self,"room",216)),self.height())
         if self.floating and self.press is None:
             restore(self)
@@ -317,7 +359,7 @@ class Island(Surface):
         if self.floating:
             self.docked=False
             self.room=334
-            self.resize(334 if self.track.title or self.hub.event else 188,38)
+            self.resize(334 if self.track.title or self.hub.event else self.idle_width(False),38)
             screen=restore(self)
             if screen==QApplication.primaryScreen() and fullscreen():
                 self.hide()
@@ -340,13 +382,13 @@ class Island(Surface):
             # Temporary fallback, preserve the user's docking preference.
             self.docked=False
             self.room=334
-            self.resize(334 if self.track.title or self.hub.event else 188,38)
+            self.resize(334 if self.track.title or self.hub.event else self.idle_width(False),38)
             area=screen.availableGeometry()
             self.move(area.left()+11,area.bottom()-self.height()-10)
         else:
             self.docked=True
             h=max(24,tb_h-1)
-            wanted=340 if self.track.title or self.hub.event else 216
+            wanted=340 if self.track.title or self.hub.event else self.idle_width(True)
             self.resize(min(wanted,self.room),h)
             self.move(0,tb_top+1)
         if not self.isVisible():
@@ -572,18 +614,83 @@ class Island(Surface):
         elif w>103:
             draw_meter(p,w-35,h/2-(1 if docked and tr.title else 0),self.phase,self.power,tr.playing,not tr.title,
                        color("white",.84 if tr.title else .64))
+        reading=self.hub.air.reading
+        show_air=not tr.title and not focused and now()>=self.notice_end and reading is not None
         if w>145:
-            left=(48 if docked else h+7) if tr.title else ((60 if docked else 53) if focused else (80 if docked else 62))
+            left=(48 if docked else h+7) if tr.title else ((60 if docked else 53) if focused else ((74 if docked else 58) if show_air else (80 if docked else 62)))
         else:
             left=39
         right=w-(60 if focused else 46 if w>103 else 10)
         if right-left>25:
             p.save()
             p.setClipRect(R(left,1,right-left,h-2),Qt.IntersectClip)
+            if show_air:
+                avail=right-left
+                f_brand=font(16,700)
+                fm_b=QFontMetricsF(f_brand)
+                f_sep=font(15,600)
+                fm_s=QFontMetricsF(f_sep)
+                f_t=font(13,600)
+                fm_t=QFontMetricsF(f_t)
+                f_a=font(13,650)
+                fm_a=QFontMetricsF(f_a)
+                t_str=f"{reading.temp}°"
+                a_str=str(reading.aqius)
+                w_sep=fm_s.horizontalAdvance("·")
+                w_t=fm_t.horizontalAdvance(t_str)
+                w_a=fm_a.horizontalAdvance(a_str)
+                wx_w=8.0+w_sep+7.0+16.0+4.0+w_t+7.0+6.4+4.0+w_a
+                if avail>=wx_w+52.0:
+                    brand_txt=fm_b.elidedText(self.brand,Qt.ElideRight,max(36,int(avail-wx_w)))
+                    w_br=fm_b.horizontalAdvance(brand_txt)
+                    cy=h/2.0
+                    by=cy+(fm_b.ascent()-fm_b.descent())*.5
+                    p.setFont(f_brand)
+                    p.setPen(color("black",.38))
+                    p.drawText(P(left,by+.9),brand_txt)
+                    p.setPen(color("white",.96))
+                    p.drawText(P(left,by),brand_txt)
+                    cx=left+w_br+8.0
+                    sy=cy+(fm_s.ascent()-fm_s.descent())*.5
+                    p.setFont(f_sep)
+                    p.setPen(color("white",.40))
+                    p.drawText(P(cx,sy),"·")
+                    cx+=w_sep+7.0
+                    draw_weather_icon(p,cx+8.0,cy,reading.icon,16)
+                    cx+=20.0
+                    ty=cy+(fm_t.ascent()-fm_t.descent())*.5
+                    p.setFont(f_t)
+                    p.setPen(color("black",.38))
+                    p.drawText(P(cx,ty+.9),t_str)
+                    p.setPen(color("white",.94))
+                    p.drawText(P(cx,ty),t_str)
+                    cx+=w_t+7.0
+                    c_hex,_,_=aqi_meta(reading.aqius)
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(QColor(c_hex))
+                    p.drawEllipse(P(cx+3.2,cy),3.2,3.2)
+                    cx+=10.4
+                    ay=cy+(fm_a.ascent()-fm_a.descent())*.5
+                    p.setFont(f_a)
+                    p.setPen(color("black",.38))
+                    p.drawText(P(cx,ay+.9),a_str)
+                    p.setPen(QColor(c_hex))
+                    p.drawText(P(cx,ay),a_str)
+                    p.restore()
+                    if edge is not None:
+                        p.setClipping(False)
+                        rim=QLinearGradient(0,0,0,h)
+                        rim.setColorAt(0.0,color("white",.22))
+                        rim.setColorAt(0.48,color("white",.10))
+                        rim.setColorAt(1.0,color("white",.05))
+                        p.setPen(QPen(rim,1))
+                        p.setBrush(Qt.NoBrush)
+                        p.drawPath(edge)
+                    return
             elapsed=now()-self.changed
             u=max(0,1-elapsed/.21)**3
             active=bool(tr.title) or now()<self.notice_end
-            p.setFont(font(14 if active else 14.5,600 if active else 650))
+            p.setFont(font(14 if active else 16,600 if active else 700))
             fm=QFontMetricsF(p.font())
             cy=h/2-(2 if tr.duration else 0)
             for text,shift,alpha in ((self.old,u-1,u),(self.line,u,1-u)):
@@ -712,7 +819,7 @@ class Island(Surface):
             return
         if self.docked:
             self.docked=False
-            new_w=334 if self.track.title or self.hub.event else 188
+            new_w=334 if self.track.title or self.hub.event else self.idle_width(False)
             new_h=38
             self.resize(new_w,new_h)
             offset=QPoint(min(offset.x(),new_w-1),min(offset.y(),new_h-1))
@@ -739,7 +846,7 @@ class Island(Surface):
             if self.hub.event:
                 self.hub.activate()
             elif self.width()>103 and e.position().x()>=self.width()-(57 if self.hub.focus.active() else 41):
-                self.hub.show(1 if self.hub.focus.active() else 0)
+                self.hub.show(2 if self.hub.focus.active() else 0)
             elif self.track.title:
                 self.send("toggle")
             else:
@@ -785,10 +892,11 @@ class Island(Surface):
         QMenu::item:selected{background:#2d3c56;}
         QMenu::separator{height:1px;background:#2b3548;margin:5px 8px;}""")
         m.addAction("Tiện ích · Thiết bị",lambda:self.hub.show(0))
+        m.addAction("Thời tiết & Không khí",lambda:self.hub.show(1))
         m.addAction("Đổi tên hiển thị…",lambda:(self.hub.show(0),self.hub.panel.start_rename()))
-        m.addAction("Pomodoro",lambda:self.hub.show(1))
-        m.addAction("Lịch sử Clipboard",lambda:self.hub.show(2))
-        m.addAction(f"Cập nhật {self.brand}",lambda:self.hub.show(3))
+        m.addAction("Pomodoro",lambda:self.hub.show(2))
+        m.addAction("Lịch sử Clipboard",lambda:self.hub.show(3))
+        m.addAction(f"Cập nhật {self.brand}",lambda:self.hub.show(4))
         m.addSeparator()
         backgrounds=m.addMenu("Hà Nội · "+THEMES[self.theme][0])
         for i,name in [(-1,"Tự đổi theo mùa")]+[(i,theme[0]) for i,theme in enumerate(THEMES)]:

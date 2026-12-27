@@ -20,16 +20,16 @@ QTest.qWait(100)
 def click(w):
     QTest.mouseClick(w,Qt.LeftButton,pos=w.rect().center())
     QTest.qWait(200)
-click(a.tabs[1])
-assert a.pages.currentIndex()==1 and a.strip.pos_anim==1
+click(a.tabs[2])
+assert a.pages.currentIndex()==2 and a.strip.pos_anim==2
 click(a.play)
 assert h.focus.active()
 click(a.skip)
 assert h.focus.rest
 click(a.restart)
 assert not h.focus.active()
-click(a.tabs[2])
-assert a.pages.currentIndex()==2
+click(a.tabs[3])
+assert a.pages.currentIndex()==3
 h.history.clip.dataChanged.disconnect(h.history.capture)
 click(a.enabled)
 assert h.history.enabled
@@ -49,6 +49,10 @@ click(a.clear_btn)
 assert not h.history.items
 click(a.enabled)
 assert not h.history.enabled
+click(a.tabs[1])
+assert a.pages.currentIndex()==1 and a.consent_overlay.isVisible()
+click(a.consent_overlay.deny_btn)
+assert not a.consent_overlay.isVisible() and b.settings.value("location_consent")=="deny"
 click(a.tabs[0])
 assert a.pages.currentIndex()==0
 click(a.mic)

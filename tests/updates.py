@@ -78,9 +78,13 @@ def test_signed(td):
     with zipfile.ZipFile(io.BytesIO(legacy_zip)) as z:
         names = set(z.namelist())
         for req in ("HeiuNG/island.py", "HeiuNG/update_core.py", "HeiuNG/updater.py",
+                    "HeiuNG/air.py", "HeiuNG/air_secret.py",
                     "HeiuNG/runtime/pythonw.exe", "HeiuNG/extension/manifest.json", "HeiuNG/HeiuNG.ico"):
             assert req in names, req
         assert z.read("HeiuNG/island.py") == (root/"island.py").read_bytes()
+        assert z.read("HeiuNG/air.py") == (root/"air.py").read_bytes()
+        assert b"IQAIR_API_KEY" in z.read("Kenamic/air_secret.py")
+        assert b"IQAIR_API_KEY" in z.read("HeiuNG/air_secret.py")
     body[0] ^= 1
     reject(lambda: core.validate(body, info))
     reject(lambda: core.receive(io.BytesIO(b"partial"), info, lambda pct: None))
@@ -104,8 +108,8 @@ def test_ui(td):
         QTest.qWait(250)
     info = dict(version="9.9.9", notes="• Thêm cảnh phố đêm Hà Nội\n• Cải thiện chuyển động trên Taskbar", size=31000000)
     with patch.object(core, "installed", return_value=True), patch.object(core, "latest", return_value=(info, b"demo")):
-        click(panel.tabs[3])
-        assert panel.pages.currentIndex() == 3 and u.phase == "available"
+        click(panel.tabs[4])
+        assert panel.pages.currentIndex() == 4 and u.phase == "available"
         assert page.silent.isEnabled() and not page.silent.isChecked()
         click(page.silent)
         assert bar.settings.value("autoInstall", type=bool)

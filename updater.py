@@ -59,7 +59,7 @@ class Updates(QObject):
         QTimer.singleShot(12000, self.automatic)
 
     def notice(self, title, detail):
-        self.hub.alert("update", title, detail, lambda: self.hub.show(3))
+        self.hub.alert("update", title, detail, lambda: self.hub.show(4))
 
     def automatic(self):
         if self.prefs.value("checkUpdates", True, type=bool):
@@ -157,7 +157,7 @@ class Updates(QObject):
 
 class UpdatePage(Page):
     def __init__(self, panel):
-        super().__init__(panel, 3)
+        super().__init__(panel, 4)
         self.u = panel.hub.updates
         self.notes = QPlainTextEdit(self)
         self.notes.setReadOnly(True)

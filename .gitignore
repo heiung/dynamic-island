@@ -15,3 +15,6 @@ Luma.ico
 .env
 .env.*
 extension/_metadata/
+.iqair_key
+air_secret.py
+air_cache.json
