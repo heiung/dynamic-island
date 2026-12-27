@@ -149,48 +149,23 @@ class Card(Surface):
             vinyl(p,165,65,31,b.angle,b.art,b.accent or THEMES[b.theme][5])
             player(self,p)
         else:
-            label(p,R(210,24,211,34),b.brand,24,700)
             reading=b.hub.air.reading
+            today=date.today()
+            weekday=("Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy","Chủ nhật")[today.weekday()]
+            top=14 if reading else 27
+            ink=QColor(THEMES[b.theme][1]).lighter(135)
+            label(p,R(211,top,210,22),f"{weekday}, {today.day} tháng {today.month}",13,600,ink)
+            label(p,R(210,top+22,212,39),b.brand,27,700)
             if reading is not None:
-                c_hex,_,_=aqi_meta(reading.aqius)
-                cx=210.0
-                cy=69.0
-                draw_weather_icon(p,cx+8.0,cy,reading.icon,16)
-                cx+=21.0
-                f_wx=font(13,500)
-                fm_wx=QFontMetricsF(f_wx)
-                txt_wx=f"{reading.temp}°C · {reading.humidity}%"
-                w_wx=fm_wx.horizontalAdvance(txt_wx)
-                p.setFont(f_wx)
-                p.setPen(color("white",.88))
-                p.drawText(R(cx,cy-12,w_wx+2.0,24),Qt.AlignVCenter|Qt.AlignLeft,txt_wx)
-                cx+=w_wx+8.0
-                w_sep=fm_wx.horizontalAdvance("·")
-                p.setPen(color("white",.36))
-                p.drawText(R(cx,cy-12,w_sep,24),Qt.AlignCenter,"·")
-                cx+=w_sep+8.0
+                draw_weather_icon(p,220,92,reading.icon,18)
+                label(p,R(237,80,185,24),f"{reading.temp}°C  ·  Độ ẩm {reading.humidity}%",14,500,color("white",.90))
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(c_hex))
-                p.drawEllipse(P(cx+3.1,cy),3.1,3.1)
-                cx+=6.2+6.0
-                f_aqi=font(13,600)
-                fm_aqi=QFontMetricsF(f_aqi)
-                txt_aqi=f"AQI {reading.aqius} · {reading.short_city}"
-                w_aqi=fm_aqi.horizontalAdvance(txt_aqi)
-                p.setFont(f_aqi)
-                p.setPen(QColor(c_hex))
-                p.drawText(R(cx,cy-12,w_aqi+2.0,24),Qt.AlignVCenter|Qt.AlignLeft,txt_aqi)
-                self.hit["air"]=R(206,55,216,26)
+                p.setBrush(QColor(aqi_meta(reading.aqius)[0]))
+                p.drawEllipse(P(220,117),4,4)
+                label(p,R(237,105,185,24),f"AQI {reading.aqius}  ·  {reading.city}",14,500,color("white",.90))
+                self.hit["air"]=R(206,79,216,52)
             else:
-                label(p,R(211,58,211,22),"Chưa phát nhạc",14,500,color("white",.80))
-            for i,name in enumerate(("YouTube","Spotify")):
-                x=209+i*109
-                r=R(x,91,102,35)
-                self.hit[name]=r
-                p.setPen(QPen(color("white",.16),1))
-                p.setBrush(color("white",.18 if self.hover==name else .085))
-                p.drawRoundedRect(r,10,10)
-                label(p,r,name,13,600,"white",True)
+                label(p,R(211,top+63,211,24),"Chưa phát nhạc",15,500,color("white",.76))
             label(p,R(18,148,167,30),THEMES[b.theme][0],13,500,color("white",.86))
             for i,theme in enumerate(THEMES):
                 x=292+39*i
@@ -236,8 +211,6 @@ class Card(Surface):
         k=self.item(e.position())
         if k.isdigit():
             self.bar.choose(int(k))
-        elif k in ("YouTube","Spotify"):
-            QDesktopServices.openUrl(QUrl("https://www.youtube.com/" if k=="YouTube" else "https://open.spotify.com/"))
         elif k=="air":
             self.bar.hub.show(1)
         elif k=="heart":

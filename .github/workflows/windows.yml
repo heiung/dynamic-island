@@ -48,6 +48,7 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes --no-deps --target .deps -r distribution/windows.lock
       - run: node tests/captions.cjs
       - run: python tests/updates.py
+      - run: python tests/idle_card.py
       - run: python distribution/build.py
       - run: python distribution/test_archive.py --ci
       - name: Compile launcher

@@ -2,9 +2,11 @@
 
 Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
 
-**[Tải Kenamic cho Windows 11 x64 (.zip)](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
+**[Tải Kenamic cho Windows 11 x64 (.zip)](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Bộ cài EXE v1.4.0 tự ký](https://github.com/heiung/dynamic-island/releases/download/v1.4.0/Kenamic-Setup.exe) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
-Giải nén toàn bộ ZIP, mở `Cai-dat.cmd`, chọn tùy chỉnh rồi bấm **Cài đặt và mở**. Bộ cài đã kèm Python và thư viện. Phiên bản 1.4.0 phát hành dưới dạng ZIP, chưa có EXE ký bởi SignPath Foundation. Nếu Windows chặn tệp, hãy giữ nguyên thiết lập bảo vệ.
+Giải nén toàn bộ ZIP, mở `Cai-dat.cmd`, chọn tùy chỉnh rồi bấm **Cài đặt và mở**. Bộ cài đã kèm Python và thư viện.
+
+Bộ cài EXE v1.4.0 và trình khởi chạy dùng chứng chỉ tự ký `CN=Kenamic`, chưa có chữ ký của SignPath Foundation. Smart App Control có thể chặn cả hai. Khi đó, hãy giữ nguyên thiết lập bảo vệ và dùng gói ZIP.
 
 ## Code signing policy
 
@@ -59,7 +61,7 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 - Trái tim lưu tên bài và nghệ sĩ vào danh sách Yêu thích trên máy. Bấm lại để bỏ lưu. Có thể tìm lại từ menu chuột phải. Kính lúp mở kết quả tìm kiếm trong trình duyệt mặc định trên Spotify nếu nhận diện được Spotify, nếu không sẽ tìm trên YouTube.
 - Cuộn trên Island để đổi âm lượng đầu ra mặc định của Windows.
 - Bấm chuột phải trên Island hoặc biểu tượng khay hệ thống để đổi nền, giảm chuyển động, bật/tắt mở cùng Windows hoặc thoát.
-- Trong lúc chờ, hai nút YouTube và Spotify mở trang chủ bằng trình duyệt mặc định.
+- Khi chưa phát nhạc, bảng hiện ngày và tên ứng dụng. Nếu có dữ liệu không khí, bấm vào phần thời tiết hoặc AQI để xem chi tiết.
 
 ## Hà Nội và điều khiển nhanh
 
