@@ -52,7 +52,7 @@ class Updates(QObject):
                                 and not any(core.ROOT.glob("unins*.exe"))):
                             import subprocess
                             try:
-                                subprocess.Popen([core.ROOT/"runtime/pythonw.exe", "-B",
+                                subprocess.Popen([core.pythonw(), "-B",
                                                   core.ROOT/"uninstall.py", "--register"], cwd=core.ROOT)
                             except OSError:
                                 logging.exception("Could not register uninstall shortcut")
@@ -232,7 +232,7 @@ class UpdatePage(Page):
                 v = u.info["version"]
                 self.sub = f'v{core.VERSION}  →  v{v}   ·   {u.info["size"]/1e6:.1f} MB'
                 button, icon = ("Cập nhật và mở lại" if core.installed() else "Xem bản phát hành"), 0xe896
-                self.action.setToolTip("Giữ cài đặt, mục yêu thích và lời bài hát. Phiên hẹn giờ và clipboard tạm sẽ kết thúc.")
+                self.action.setToolTip("Giữ cài đặt và dữ liệu cá nhân. Phiên hẹn giờ và clipboard tạm sẽ kết thúc.")
         if phase == "error":
             text, button = u.error, "Thử lại"
         if phase == "checking":

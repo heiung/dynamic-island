@@ -15,7 +15,7 @@ import time
 import winreg
 import zipfile
 
-VERSION = "1.4.8"
+VERSION = "1.4.9"
 APP_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{40B932F2-264F-4A30-8861-7663CE7F8D3D}_is1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
@@ -130,8 +130,36 @@ def install_locations():
     return locations
 
 
+def bundled_runtime(root=None):
+    base = ROOT if root is None else Path(root)
+    return (base/"runtime/pythonw.exe").is_file()
+
+
+def host_python(windowed=False):
+    exe = Path(sys.executable)
+    target = exe.with_name("pythonw.exe" if windowed else "python.exe")
+    return target if target.is_file() else exe
+
+
+def pythonw(root=None):
+    base = ROOT if root is None else Path(root)
+    if bundled_runtime(base):
+        return base/"runtime/pythonw.exe"
+    return host_python(windowed=True)
+
+
+def native_installed(root=None):
+    base = ROOT if root is None else Path(root)
+    return (not bundled_runtime(base)
+            and (base/".deps/PySide6/QtWidgets.pyd").is_file()
+            and (base/"licenses/package-files.txt").is_file()
+            and host_python(windowed=True).is_file())
+
+
 def installed():
-    return ROOT.resolve() in install_locations() and (ROOT/"runtime/pythonw.exe").is_file() and os.access(ROOT, os.W_OK)
+    return (ROOT.resolve() in install_locations()
+            and (bundled_runtime() or native_installed())
+            and os.access(ROOT, os.W_OK))
 
 
 def prepare(raw, progress):
@@ -145,9 +173,13 @@ def prepare(raw, progress):
     try:
         (job/"update.json").write_bytes(raw)
         (job/ARCHIVE).write_bytes(body)
-        # A separate copy keeps the installed DLLs unlocked during replacement.
-        shutil.copytree(ROOT/"runtime", job/"runtime", ignore=shutil.ignore_patterns("__pycache__"))
-        proc = subprocess.Popen([job/"runtime/pythonw.exe", "-B", ROOT/"update_core.py",
+        if bundled_runtime():
+            # A separate copy keeps the installed DLLs unlocked during replacement.
+            shutil.copytree(ROOT/"runtime", job/"runtime", ignore=shutil.ignore_patterns("__pycache__"))
+            runner = job/"runtime/pythonw.exe"
+        else:
+            runner = host_python(windowed=True)
+        proc = subprocess.Popen([runner, "-B", ROOT/"update_core.py",
                                  str(os.getpid()), job.name], cwd=job)
         for _ in range(200):
             if proc.poll() is not None:
@@ -163,8 +195,10 @@ def prepare(raw, progress):
         raise
 
 
-def unpack(body, dest):
+def unpack(body, dest, native=False):
     import io
+    allowed_top = {"README.md", "requirements.txt", "Huong-dan-su-dung.txt",
+                   "defaults.ini", "Kenamic.ico"}
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         if sum(f.file_size for f in archive.infolist()) > 512*1024**2:
             raise ValueError("Oversized archive")
@@ -177,27 +211,89 @@ def unpack(body, dest):
                    "\\" in p or ":" in p for p in parts):
                 raise ValueError("Invalid archive path")
             if len(parts) == 1:
-                if not (name.endswith(".py") or name in {"README.md", "requirements.txt", "Huong-dan-su-dung.txt",
-                                                        "defaults.ini", "Kenamic.ico"}):
+                if not (name.endswith(".py") or name in allowed_top):
                     continue
                 if name in ("installer.py", "verify.py"):
                     continue
+            elif native:
+                if parts[0] not in {"extension", "licenses"}:
+                    continue
+                if name == "licenses/package-files.txt":
+                    continue
             elif parts[0] not in {"runtime", "extension", "licenses", ".deps"}:
+                continue
+            if native and name.lower().endswith((".exe", ".dll", ".pyd")):
                 continue
             path = dest / name
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("xb") as out, archive.open(member) as src:
                 shutil.copyfileobj(src, out)
-    for file in ("island.py", "update_core.py", "updater.py", "runtime/pythonw.exe", "extension/manifest.json"):
+    required = ("island.py", "update_core.py", "updater.py", "extension/manifest.json")
+    if not native:
+        required += ("runtime/pythonw.exe",)
+    for file in required:
         if not (dest/file).is_file():
             raise ValueError("Missing package component")
 
 
-def replace_files(root, job, start):
+def write_native_inventory(root):
+    allowed_top = {"Kenamic.ico", "README.md", "requirements.txt", "defaults.ini", "Huong-dan-su-dung.txt"}
+    items = set()
+    for p in root.iterdir():
+        if p.is_file() and p.name not in ("installer.py", "verify.py") and (p.name.endswith(".py") or p.name in allowed_top):
+            items.add(p.name)
+    for sub in (".deps", "extension", "licenses"):
+        sub_dir = root/sub
+        if sub_dir.is_dir():
+            for p in sub_dir.rglob("*"):
+                if p.is_file():
+                    rel = p.relative_to(root).as_posix()
+                    if rel != "licenses/package-files.txt":
+                        items.add(rel)
+    items.add("licenses/package-files.txt")
+    inv = root/"licenses/package-files.txt"
+    inv.parent.mkdir(parents=True, exist_ok=True)
+    inv.write_text("\n".join(sorted(items))+"\n", encoding="utf-8", newline="\n")
+
+
+def sync_native_deps(root, incoming, job):
+    lock = incoming/"licenses/windows.lock"
+    use_lock = lock.is_file()
+    if not use_lock:
+        lock = incoming/"requirements.txt"
+    if not lock.is_file():
+        return (None, None)
+    lock_hash = hashlib.sha256(lock.read_bytes()).hexdigest()
+    marker = root/"licenses/.deps.sha256"
+    current = marker.read_text(encoding="utf-8").strip().lower() if marker.is_file() else ""
+    deps_ok = (current == lock_hash
+               and (root/".deps/PySide6/QtWidgets.pyd").is_file()
+               and (root/".deps/winrt/_winrt.cp314-win_amd64.pyd").is_file())
+    if deps_ok:
+        return (None, None)
+    new_deps = job/"new_deps"
+    shutil.rmtree(new_deps, ignore_errors=True)
+    new_deps.mkdir(parents=True, exist_ok=True)
+    cmd = [str(host_python(windowed=False)), "-m", "pip", "install", "--only-binary=:all:"]
+    if use_lock:
+        cmd += ["--require-hashes", "--no-deps"]
+    cmd += ["--no-compile", "--disable-pip-version-check", "--no-input",
+            "--target", str(new_deps), "-r", str(lock)]
+    result = subprocess.run(cmd, cwd=job, creationflags=subprocess.CREATE_NO_WINDOW)
+    if result.returncode:
+        shutil.rmtree(new_deps, ignore_errors=True)
+        raise OSError(f"pip failed to update dependencies (exit code {result.returncode})")
+    return (new_deps, lock_hash)
+
+
+def replace_files(root, job, start, native=False, new_deps=None, lock_hash=None):
     """Only replace program files. Restore previous bytes on failure, including failed boots."""
     import filecmp
     changes = []
+    deps_swapped = False
     incoming = job/"incoming"
+    deps_dir = root/".deps"
+    prev_deps = job/"prev_deps"
     try:
         for source in incoming.rglob("*"):
             if not source.is_file():
@@ -216,8 +312,37 @@ def replace_files(root, job, start):
                 shutil.copy2(path, backup)
             source.replace(path)
             changes.append((path, backup))
+        if native:
+            if new_deps is not None:
+                if deps_dir.exists():
+                    shutil.rmtree(prev_deps, ignore_errors=True)
+                    deps_dir.replace(prev_deps)
+                new_deps.replace(deps_dir)
+                deps_swapped = True
+                if lock_hash:
+                    marker = root/"licenses/.deps.sha256"
+                    marker.parent.mkdir(parents=True, exist_ok=True)
+                    backup = None
+                    if marker.exists():
+                        backup = job/"previous/licenses/.deps.sha256"
+                        backup.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(marker, backup)
+                    marker.write_text(lock_hash, encoding="utf-8")
+                    changes.append((marker, backup))
+            inv = root/"licenses/package-files.txt"
+            inv_backup = None
+            if inv.exists():
+                inv_backup = job/"previous/licenses/package-files.txt"
+                inv_backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(inv, inv_backup)
+            write_native_inventory(root)
+            changes.append((inv, inv_backup))
         start()
     except Exception:
+        if deps_swapped:
+            shutil.rmtree(deps_dir, ignore_errors=True)
+            if prev_deps.exists():
+                prev_deps.replace(deps_dir)
         for path, backup in reversed(changes):
             if backup:
                 backup.replace(path)
@@ -236,7 +361,7 @@ def job_path(name):
 
 
 def launch(job, expected):
-    proc = subprocess.Popen([ROOT/"runtime/pythonw.exe", "-B", ROOT/"island.py",
+    proc = subprocess.Popen([pythonw(), "-B", ROOT/"island.py",
                              "--update-result", job.name, expected], cwd=ROOT)
     if expected == "rollback":
         return
@@ -260,7 +385,8 @@ def helper(pid, name):
         raise ValueError("Not a newer release")
     body = (job/ARCHIVE).read_bytes()
     validate(body, data)
-    unpack(body, job/"incoming")
+    native = not bundled_runtime()
+    unpack(body, job/"incoming", native=native)
     kernel = ctypes.WinDLL("kernel32")
     kernel.OpenProcess.restype = c_void_p
     parent = c_void_p(kernel.OpenProcess(0x100000, False, pid))
@@ -273,7 +399,9 @@ def helper(pid, name):
     finally:
         kernel.CloseHandle(parent)
     try:
-        replace_files(ROOT, job, lambda: launch(job, data["version"]))
+        new_deps, lock_hash = sync_native_deps(ROOT, job/"incoming", job) if native else (None, None)
+        replace_files(ROOT, job, lambda: launch(job, data["version"]),
+                      native=native, new_deps=new_deps, lock_hash=lock_hash)
     except Exception:
         launch(job, "rollback")
 

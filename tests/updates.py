@@ -63,7 +63,77 @@ def test_files(td):
         assert core.installed()
     with patch.object(core, "ROOT", custom.resolve()), patch.object(core, "install_locations", return_value={dest.resolve()}):
         assert not core.installed()
-    print("Version, path validation, custom install dir, rollback and upgrade OK")
+    # Native Python (setup.ps1) install layout: no runtime/, has .deps + package-files.txt.
+    native_root = td/"native-install"
+    (native_root/".deps/PySide6").mkdir(parents=True)
+    (native_root/".deps/PySide6/QtWidgets.pyd").write_bytes(b"qt")
+    (native_root/".deps/winrt").mkdir(parents=True)
+    (native_root/".deps/winrt/_winrt.cp314-win_amd64.pyd").write_bytes(b"rt")
+    (native_root/"licenses").mkdir(parents=True)
+    (native_root/"island.py").write_bytes(b"old-island")
+    (native_root/"wincom.py").write_bytes(b"ok")
+    (native_root/"preferences.ini").write_bytes(b"prefs")
+    (native_root/"licenses/windows.lock").write_bytes(b"lock-v1")
+    lock_h1 = hashlib.sha256(b"lock-v1").hexdigest()
+    (native_root/"licenses/.deps.sha256").write_text(lock_h1, encoding="utf-8")
+    core.write_native_inventory(native_root)
+    with patch.object(core, "ROOT", native_root.resolve()), patch.object(core, "install_locations", return_value={native_root.resolve()}):
+        assert core.native_installed() and core.installed()
+    with patch.object(core, "ROOT", native_root.resolve()), patch.object(core, "install_locations", return_value={dest.resolve()}):
+        assert not core.installed()
+    # Native unpack strictly excludes runtime/, .deps/, package-files.txt, and binaries.
+    nzip = io.BytesIO()
+    with zipfile.ZipFile(nzip, "w") as z:
+        z.writestr("Kenamic/island.py", b"new-island")
+        z.writestr("Kenamic/update_core.py", b"new-core")
+        z.writestr("Kenamic/updater.py", b"new-upd")
+        z.writestr("Kenamic/extension/manifest.json", b"{}")
+        z.writestr("Kenamic/licenses/windows.lock", b"lock-v1")
+        z.writestr("Kenamic/licenses/package-files.txt", b"runtime/pythonw.exe\n")
+        z.writestr("Kenamic/runtime/pythonw.exe", b"mz")
+        z.writestr("Kenamic/.deps/PySide6/QtWidgets.pyd", b"pyd")
+    njob = td/"njob"
+    nin = njob/"incoming"
+    core.unpack(nzip.getvalue(), nin, native=True)
+    assert (nin/"island.py").is_file() and (nin/"extension/manifest.json").is_file()
+    assert not (nin/"runtime").exists() and not (nin/".deps").exists()
+    assert not (nin/"licenses/package-files.txt").exists()
+    # sync_native_deps skips pip when lock hash matches.
+    with patch.object(core.subprocess, "run") as run_mock:
+        assert core.sync_native_deps(native_root, nin, njob) == (None, None)
+        assert not run_mock.called
+    # Native replace_files rolls back source files, .deps swap, .deps.sha256, and inventory on failure.
+    old_inv = (native_root/"licenses/package-files.txt").read_bytes()
+    fake_new_deps = njob/"new_deps"
+    (fake_new_deps/"PySide6").mkdir(parents=True)
+    (fake_new_deps/"PySide6/QtWidgets.pyd").write_bytes(b"qt-new")
+    lock_h2 = hashlib.sha256(b"lock-v2").hexdigest()
+    def fail_native():
+        assert (native_root/"island.py").read_bytes() == b"new-island"
+        assert (native_root/".deps/PySide6/QtWidgets.pyd").read_bytes() == b"qt-new"
+        assert (native_root/"licenses/.deps.sha256").read_text(encoding="utf-8") == lock_h2
+        raise RuntimeError("boot fail")
+    try:
+        core.replace_files(native_root, njob, fail_native, native=True, new_deps=fake_new_deps, lock_hash=lock_h2)
+    except RuntimeError:
+        pass
+    assert (native_root/"island.py").read_bytes() == b"old-island"
+    assert (native_root/".deps/PySide6/QtWidgets.pyd").read_bytes() == b"qt"
+    assert (native_root/"licenses/.deps.sha256").read_text(encoding="utf-8") == lock_h1
+    assert (native_root/"licenses/package-files.txt").read_bytes() == old_inv
+    # Successful native replace updates source, preserves .deps + prefs, and passes uninstall.package_files().
+    njob2 = td/"njob2"
+    core.unpack(nzip.getvalue(), njob2/"incoming", native=True)
+    core.replace_files(native_root, njob2, lambda: None, native=True)
+    assert (native_root/"island.py").read_bytes() == b"new-island"
+    assert (native_root/".deps/PySide6/QtWidgets.pyd").read_bytes() == b"qt"
+    assert (native_root/"preferences.ini").read_bytes() == b"prefs"
+    sys.path.insert(0, str(root/"distribution"))
+    import uninstall
+    inv_files = uninstall.package_files(native_root)
+    assert "island.py" in inv_files and ".deps/PySide6/QtWidgets.pyd" in inv_files
+    assert not any(n.startswith("runtime/") for n in inv_files)
+    print("Version, path validation, custom install dir, native install, rollback and upgrade OK")
 
 
 def test_signed(td):
@@ -78,6 +148,11 @@ def test_signed(td):
         body = core.receive(stream, info, lambda pct: None)
     core.unpack(body, td/"unpacked")
     assert (td/"unpacked/updater.py").read_text(encoding="utf8") == (root/"updater.py").read_text(encoding="utf8")
+    core.unpack(body, td/"unpacked-native", native=True)
+    assert not (td/"unpacked-native/runtime").exists() and not (td/"unpacked-native/.deps").exists()
+    assert not (td/"unpacked-native/licenses/package-files.txt").exists()
+    for name in ("island.py", "update_core.py", "air_secret.py", "licenses/windows.lock", "extension/manifest.json"):
+        assert (td/"unpacked-native"/name).is_file(), name
     for name in ("wincom.py", "uninstall.py", "Kenamic.ico", "licenses/package-files.txt", "air_secret.py"):
         assert (td/"unpacked"/name).is_file()
     assert not (td/"unpacked/preferences.ini").exists()
