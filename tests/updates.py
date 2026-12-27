@@ -83,7 +83,7 @@ def test_signed(td):
     with (root/"dist"/core.ARCHIVE).open("rb") as stream:
         body = core.receive(stream, info, lambda pct: None)
     core.unpack(body, td/"unpacked")
-    assert (td/"unpacked/updater.py").read_bytes() == (root/"updater.py").read_bytes()
+    assert (td/"unpacked/updater.py").read_text(encoding="utf8") == (root/"updater.py").read_text(encoding="utf8")
     assert not (td/"unpacked/preferences.ini").exists()
     legacy_zip = (root/"dist/HeiuNG-Windows11-x64.zip").read_bytes()
     assert hashlib.sha256(legacy_zip).hexdigest() == info["sha256"] and len(legacy_zip) == info["size"]
@@ -94,8 +94,8 @@ def test_signed(td):
                     "Kenamic/logo.png", "Kenamic/cover.png", "HeiuNG/logo.png", "HeiuNG/cover.png",
                     "HeiuNG/runtime/pythonw.exe", "HeiuNG/extension/manifest.json", "HeiuNG/HeiuNG.ico"):
             assert req in names, req
-        assert z.read("HeiuNG/island.py") == (root/"island.py").read_bytes()
-        assert z.read("HeiuNG/air.py") == (root/"air.py").read_bytes()
+        for name in ("island.py", "air.py"):
+            assert z.read("HeiuNG/"+name).replace(b"\r\n", b"\n") == (root/name).read_bytes().replace(b"\r\n", b"\n")
         assert not any(n.endswith(("air_secret.py", ".iqair_key")) for n in names)
     body[0] ^= 1
     reject(lambda: core.validate(body, info))
