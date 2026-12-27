@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "HeiuNG · Lời đang phát",
+  "version": "1.1.0",
+  "description": "Gửi dòng phụ đề hoặc lời đang hiển thị tới HeiuNG trên máy này.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0M3D/Vr5Tplh9hU7WPEDKrVhRz5L3vlc3KDUgRlF6f/rOQbNtRyV5fEBHcORzNXDYfLYTutzFeBWgl7TtWQh/w9BSnv+kyUwQeQz4cm9lYkV9WDj+34/4N1fgTXI9n8+xiS01t4JZh+BWyh+uSkiFCmDQ+AS928eN2gtYrR7vZXy9/xPtKMNsEN5odjs7d9w4w5rtGtuWiOtWXOy5y4A7HUvXNmFeQWmQ26NTC6VhtGzvoxZjcPOxAtoxYsuKg4XMUitnlw+9k7ou2JuVV4hcr8WHkqT5sPGwfN6hVk8CqtFYBao6agtxAirKPx1sjOpwAt8NIfNtyk10kW99GpTtQIDAQAB",
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "bridge.js"},
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*","https://music.youtube.com/*","https://open.spotify.com/*"],
+    "js": ["read.js"],
+    "run_at": "document_idle"
+  }]
+}

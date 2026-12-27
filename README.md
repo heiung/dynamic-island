@@ -1,0 +1,84 @@
+# HeiuNG
+
+HeiuNG là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên nền động bốn mùa Hà Nội.
+
+## Chạy từ mã nguồn
+
+Cài Python 3.14 x64 cho Windows. Mở PowerShell tại thư mục dự án rồi chạy
+
+```powershell
+python -m pip install --only-binary=:all: -r requirements.txt --target .deps
+python island.py
+```
+
+Để tạo lối tắt trong Start Menu và tự mở khi đăng nhập, thoát HeiuNG rồi chạy `.\install.ps1`. Các lối tắt này trỏ tới thư mục mã nguồn. Nếu di chuyển thư mục, hãy chạy lại lệnh trên.
+
+## Đóng gói cho máy khác
+
+Sau khi cài thư viện vào `.deps`, dùng Python 3.14 x64 bản đầy đủ để tạo gói ZIP. Bước tạo EXE cần Inno Setup 6 và trình biên dịch C# của .NET Framework 4.x.
+
+```powershell
+python distribution/build.py
+.\distribution\build-exe.ps1
+```
+
+Hai tệp đầu ra là `dist/HeiuNG-Windows11-x64.zip` và `dist/HeiuNG-Setup.exe`. Bản EXE tự biên dịch chưa được ký số và có thể bị Windows chặn. Xem [hướng dẫn bản EXE](distribution/HUONG-DAN-EXE.txt) hoặc [hướng dẫn bản ZIP](distribution/HUONG-DAN.txt).
+
+![Bốn mùa Hà Nội](hanoi.png)
+
+## Sử dụng
+
+- Rê chuột trên viên thuốc để mở bảng phát. Chọn một trong bốn nền khi chưa phát nhạc hoặc bấm chuột phải bất kỳ lúc nào.
+- Nhấp vào viên thuốc hoặc nút giữa để tạm dừng hoặc phát tiếp. Bấm hoặc kéo thanh thời gian để tua nếu trình phát cho phép. Khi trình phát không hỗ trợ chuyển bài nhưng cho phép tua, hai nút bên cạnh sẽ lùi hoặc tiến 10 giây.
+- Trái tim lưu tên bài và nghệ sĩ vào danh sách Yêu thích trên máy. Bấm lại để bỏ lưu. Có thể tìm lại từ menu chuột phải. Kính lúp mở kết quả tìm kiếm trong trình duyệt mặc định trên Spotify nếu nhận diện được Spotify, nếu không sẽ tìm trên YouTube.
+- Cuộn trên Island để đổi âm lượng đầu ra mặc định của Windows.
+- Bấm chuột phải trên Island hoặc biểu tượng khay hệ thống để đổi nền, giảm chuyển động, bật/tắt mở cùng Windows hoặc thoát.
+- Trong lúc chờ, hai nút YouTube và Spotify mở trang chủ bằng trình duyệt mặc định.
+
+## Hà Nội và điều khiển nhanh
+
+- **Hà Nội** tự đổi theo tháng trên máy. Tháng 2–4 là Hồ Gươm mùa xuân, tháng 5–7 là Hồ Tây mùa hạ, tháng 8–10 là Cột Cờ mùa thu, tháng 11–1 là Long Biên mùa đông. Chọn một cảnh để giữ cố định. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Đĩa vinyl xoay khi đang phát và dừng khi tạm dừng hoặc bật Giảm chuyển động.
+- **Âm lượng từng ứng dụng** có thanh riêng cho các ứng dụng có phiên âm thanh trên thiết bị mặc định. Các tab cùng trình duyệt dùng chung một thanh. Chọn Làm mới sau khi mở ứng dụng mới.
+- **Hẹn dừng nhạc** tạm dừng phiên phát Windows đang hoạt động sau 15, 30 hoặc 60 phút. Trình phát cần hỗ trợ lệnh tạm dừng của Windows. Chọn Hủy hẹn để bỏ bộ đếm. Thoát ứng dụng cũng hủy hẹn.
+- Giữ chuột trái và kéo viên thuốc đến vị trí bất kỳ, kể cả màn hình khác. Vị trí được lưu theo màn hình. Dùng **Vị trí → Về góc trái Taskbar** để khôi phục tự động căn trái. Nếu không thấy viên thuốc, mở menu từ biểu tượng khay hệ thống.
+
+## Tiện ích
+
+Bấm nút chuột giữa trên Island, bấm biểu tượng bốn ô ở đầu phải khi rê chuột hoặc bấm biểu tượng HeiuNG trong khay hệ thống. Bấm Esc để đóng. Menu chuột phải cũng có lối tắt đến từng thẻ.
+
+- **Thiết bị** hiển thị pin máy, micro mặc định, danh sách đầu ra và thanh chỉnh sáng màn hình tích hợp qua WMI. Kéo thanh để đổi độ sáng ngay trong khi kéo. Bấm hàng **Micro** để bật hoặc tắt tiếng của micro mặc định trên Windows. Trạng thái này không xác định ứng dụng nào đang ghi âm. Chọn đầu ra để đổi thiết bị phát thông thường và đa phương tiện. Thiết bị riêng của cuộc gọi được giữ nguyên.
+- Khi Windows thêm đầu ra âm thanh, Island hiện thông báo kết nối. Phần trăm pin tai nghe phụ thuộc vào thông tin Bluetooth mà trình điều khiển cung cấp và việc nhận diện tên thiết bị. Cảnh báo ở mức 15% cho tai nghe, 20%, 10% và 5% cho máy khi không cắm sạc.
+- **Thư mục tải** theo dõi tệp mới trong một thư mục. Sau khi tệp hết đuôi tạm, ổn định và mở được độc quyền, Island báo hoàn tất. Bấm vào thông báo để mở thư mục. Tệp được sao chép vào đây cũng có thể được báo. Tệp ghi đè và các thư mục con không được theo dõi.
+- **Zalo** chỉ nhận các thông báo Windows đang hiện có nhãn Zalo và nội dung được giao diện trợ năng cung cấp. Bấm khi có ô trả lời để đặt con trỏ vào ô đó trên thông báo gốc. Bạn tự gõ và gửi. Nếu ô không có hoặc thông báo đã biến mất, HeiuNG mở Zalo. Không đọc cuộc trò chuyện trong cửa sổ chính. Không lưu nội dung vào tệp. Có thể tắt xem trước ở thẻ Thiết bị.
+- **Pomodoro** chạy chu kỳ 25 phút tập trung và 5 phút nghỉ, nghỉ 15 phút sau mỗi bốn phiên. Bấm đồng hồ trên Island để tạm dừng, chuyển giai đoạn hoặc đặt lại. Thoát ứng dụng sẽ dừng phiên.
+- **Clipboard** mặc định tắt. Bật để lưu tối đa 20 mục văn bản và ảnh mới trong RAM trong 30 phút. Bấm một mục để sao chép lại. Tránh bật trong lúc sao chép thông tin nhạy cảm vì không thể nhận diện mọi mật khẩu. Tắt lịch sử hoặc đóng HeiuNG sẽ xóa danh sách riêng của HeiuNG. Thao tác này không xóa Clipboard Windows.
+
+## Tệp lời và karaoke
+
+Thả tệp LRC, SRT hoặc WebVTT lên viên thuốc, hoặc bấm chuột phải → **Lời và phụ đề → Chọn tệp**. Tệp được liên kết với tiêu đề và nghệ sĩ, ưu tiên hơn phụ đề trên trình duyệt. Nếu chưa phát gì, tệp sẽ gắn vào bài tiếp theo trong phiên này. Cũng có thể đặt tệp trong thư mục `lyrics` với tên `Tên bài.lrc` hoặc `Nghệ sĩ - Tên bài.lrc`. Tệp tối đa 2 MB, mã hóa UTF-8 hoặc UTF-16 có BOM.
+
+LRC nâng cao hoặc VTT có mốc thời gian từng từ sẽ tô sáng lần lượt từng từ. Tệp chỉ có mốc từng dòng sẽ thay cả dòng. Chọn **Căn lời** để đặt độ lệch từ −30 đến +30 giây, hoặc chỉnh từng bước 0,2 giây. Số âm làm lời hiện sớm hơn. Dòng trực tiếp từ trình duyệt chỉ có thể trì hoãn vì chưa có sẵn dòng tiếp theo. Chọn **Bỏ gắn** để trở về phụ đề trực tiếp mà vẫn giữ tệp.
+
+## Thêm phụ đề trong Cốc Cốc
+
+1. Mở trang quản lý tiện ích bằng cách nhập `chrome://extensions` vào thanh địa chỉ.
+2. Bật **Chế độ dành cho nhà phát triển** và chọn **Tải tiện ích đã giải nén** (Load unpacked).
+3. Chọn thư mục `extension` trong mã nguồn hoặc `%LOCALAPPDATA%\Programs\HeiuNG\extension` nếu đã dùng bộ cài. Tải lại các tab nhạc đang mở.
+4. Bật CC trên YouTube hoặc mở chế độ Lời bài hát trong Spotify Web. Khi trang hiển thị dòng đang phát và tên khớp với phiên Windows, Island sẽ thay tiêu đề bằng dòng đó. Không có hiệu ứng tô từng từ. Nếu trang không đánh dấu dòng hiện tại, tiêu đề sẽ được giữ lại.
+
+Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotify.com. Nó gửi tên, nghệ sĩ, dòng đang hiện, vị trí phát, thời lượng và tốc độ tới 127.0.0.1 trên máy, cổng 49378. Không lưu lịch sử lời. Nếu đã cài phiên bản trước, bấm Tải lại ở trang tiện ích rồi tải lại tab nhạc để nhận cập nhật thời gian từ trình duyệt. Ứng dụng nhận phiên ưu tiên từ Windows nên cũng có thể hiện nguồn phát khác. Các cột sóng dựa trên mức âm thanh chung của loa mặc định. Nền và vị trí được vẽ trên cửa sổ nổi ở Taskbar chính phía dưới, với các biểu tượng căn giữa và Widgets đã ẩn. Khi không đủ chỗ, ở chế độ toàn màn hình hoặc khi Taskbar tự ẩn, Island có thể ẩn đi.
+
+## Gỡ cài đặt
+
+Tắt **Mở cùng Windows**, chọn **Thoát HeiuNG**. Xóa shortcut HeiuNG trong Start Menu và gỡ tiện ích HeiuNG ở trang quản lý tiện ích nếu đã nạp. Các thư viện Python dành riêng cho HeiuNG ở trong thư mục .deps tại đây.
+
+## Kiểm tra
+
+- `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.
+- `python tests/panel.py` kiểm tra các nút, danh sách đầu ra và chọn lại liên kết với Clipboard mô phỏng.
+- `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của bốn nền.
+- `python tests/features.py` kiểm tra tệp lời, hiệu chỉnh, thao tác kéo, hẹn giờ, bảng âm lượng và đĩa xoay với dữ liệu kiểm thử.
+- `python tests/seasons.py` dựng ảnh bốn mùa Hà Nội.
+- `node tests/captions.cjs` kiểm tra cách chọn dòng và tiêu đề dự phòng với dữ liệu mô phỏng.
+- `python tests/check.py` dựng ảnh xem thử, biểu tượng, kiểm tra bố cục trên màn hình chính khi Taskbar hiện.
+- `python tests/session.py` tạo phiên Windows thử không âm thanh và kiểm tra cổng phụ đề khi HeiuNG đang chạy. Cần ba gói winrt-Windows.Media.Playback, winrt-Windows.Media.Core và winrt-Windows.Storage trong tests/.lib.

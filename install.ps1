@@ -1,0 +1,23 @@
+$ErrorActionPreference="Stop"
+Set-Location -LiteralPath $PSScriptRoot
+$python = python -c 'import sys;print(sys.executable)'
+$pythonw = Join-Path (Split-Path $python) 'pythonw.exe'
+if(!(Test-Path $pythonw)){throw "pythonw.exe not found"}
+if(!(Test-Path .deps\PySide6)){
+    & $python -m pip install --only-binary=:all: -r requirements.txt --target .deps
+    if($LASTEXITCODE){throw 'Dependencies failed'}
+}
+$program = Join-Path $PSScriptRoot 'island.py'
+$shortcutPath = Join-Path $PSScriptRoot 'HeiuNG.lnk'
+$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut($shortcutPath)
+$link.TargetPath = $pythonw
+$link.Arguments = '"'+$program+'"'
+$link.WorkingDirectory = $PSScriptRoot
+$link.IconLocation = (Join-Path $PSScriptRoot 'HeiuNG.ico') + ',0'
+$link.Description = 'HeiuNG'
+$link.Save()
+foreach($folder in @('Startup','Programs')){
+    Copy-Item -LiteralPath $shortcutPath -Destination ([Environment]::GetFolderPath($folder))
+}
+Start-Process -FilePath $pythonw -ArgumentList $link.Arguments -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru | Select-Object Id,ProcessName

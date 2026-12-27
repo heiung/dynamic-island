@@ -1,0 +1,19 @@
+HeiuNG • Bốn mùa Hà Nội
+Windows 11 x64
+
+Chạy HeiuNG-Setup.exe một lần. Giữ lựa chọn tự mở khi đăng nhập Windows.
+Sau khi cài, chọn Mở HeiuNG ngay. Những lần sau chỉ cần nhấp HeiuNG trong
+Start hoặc trên Desktop. Không cần chạy CMD hay cài Python riêng.
+
+Nếu không thấy Island, tắt Widgets, căn giữa các biểu tượng Taskbar hoặc mở
+menu HeiuNG từ khay hệ thống và chọn Vị trí → Màn hình 1.
+Bấm chuột giữa để mở Tiện ích, chuột phải để tùy chỉnh hoặc thoát.
+
+Để nhận phụ đề trình duyệt, mở chrome://extensions trên Chrome hoặc Cốc Cốc,
+bật chế độ nhà phát triển và chọn Tải tiện ích đã giải nén. Chọn thư mục
+%LOCALAPPDATA%\Programs\HeiuNG\extension rồi tải lại các tab nhạc đang mở.
+Xem thêm hướng dẫn trong README.md. Tệp lời cá nhân có thể kéo vào Island.
+
+Để gỡ, thoát HeiuNG và dùng Settings → Apps → Installed apps → HeiuNG.
+Gỡ tiện ích trình duyệt riêng nếu đã thêm. Các tùy chỉnh cá nhân và tệp lời
+trên máy được giữ lại khi gỡ cài đặt.

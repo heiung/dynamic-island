@@ -1,0 +1,411 @@
+"""HeiuNG quick controls and time-limited Island events."""
+import math
+import os
+from time import monotonic
+from collections import deque
+from PySide6.QtCore import QObject,Qt,QTimer,QSize,QUrl
+from PySide6.QtGui import QIcon,QPixmap,QDesktopServices,QPen,QColor,QFontMetricsF
+from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QWidget,QPushButton,
+    QHBoxLayout,QVBoxLayout,QLabel,QComboBox,QSlider,QStackedWidget,QListWidget,
+    QListWidgetItem,QCheckBox,QFileDialog)
+from hardware import Hardware,battery_for
+from alerts import History,Downloads,Zalo
+from extras import anchor
+from scenes import R,P,font,label,color
+
+class Pomodoro:
+    def __init__(self):
+        self.stop()
+
+    def stop(self):
+        self.round=1
+        self.rest=False
+        self.end=0
+        self.left=0
+
+    def remaining(self):
+        return max(0,math.ceil(self.end-monotonic())) if self.end else self.left
+
+    def active(self):
+        return bool(self.end or self.left)
+
+    def stage(self):
+        return ("Nghỉ dài" if self.round%4==0 else "Nghỉ ngắn") if self.rest else "Tập trung"
+
+    def duration(self):
+        return (900 if self.round%4==0 else 300) if self.rest else 1500
+
+    def text(self):
+        return "%02d:%02d"%divmod(self.remaining() if self.active() else self.duration(),60)
+
+    def toggle(self):
+        if self.end:
+            self.left=max(1,self.remaining())
+            self.end=0
+        else:
+            self.end=monotonic()+(self.left or self.duration())
+            self.left=0
+
+    def advance(self):
+        if self.rest:
+            self.round+=1
+        self.rest=not self.rest
+        self.left=0
+        self.end=monotonic()+self.duration()
+
+class Hub(QObject):
+    def __init__(self,b):
+        super().__init__(b)
+        self.bar=b
+        self.focus=Pomodoro()
+        self.data={}
+        self.panel=None
+        self.hardware=Hardware()
+        self.hardware.updated.connect(self.status)
+        self.hardware.problem.connect(self.hardware_error)
+        self.downloads=Downloads(self)
+        self.downloads.complete.connect(self.downloaded)
+        self.zalo=Zalo(self)
+        self.zalo.notice.connect(self.message)
+        self.zalo.fallback.connect(self.open_zalo)
+        self.history=History(self)
+        self.queue=deque(maxlen=8)
+        self.event=None
+        self.start_time=0
+        self.until=0
+        self.timer=QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.setInterval(250)
+
+    def start(self):
+        self.zalo.enabled=self.bar.settings.value("zalo",True,type=bool)
+        self.zalo.start()
+        self.hardware.start()
+        self.downloads.start(self.bar.settings.value("downloads",""))
+        self.history.set_enabled(self.bar.settings.value("history",False,type=bool))
+        self.timer.start()
+
+    def stop(self):
+        self.hardware.done=self.zalo.done=True
+        self.timer.stop()
+        self.history.clear()
+
+    def hardware_error(self,message):
+        if self.panel:
+            self.panel.pending_light=None
+        self.bar.notify(message)
+
+    def show(self,index=0):
+        self.bar.card.hide()
+        self.bar.card.amount=self.bar.card.target=0
+        if not self.panel:
+            self.panel=Panel(self)
+        if self.panel.isVisible() and index==self.panel.pages.currentIndex():
+            self.panel.hide()
+            return
+        self.hardware.request("refresh")
+        self.panel.tab(index)
+        self.panel.sync()
+        self.panel.move(anchor(self.panel,self.bar))
+        self.panel.show()
+        self.panel.raise_()
+        self.panel.activateWindow()
+
+    def alert(self,kind,title,detail,action=None):
+        event=(kind,title,detail,action)
+        if self.event and kind!="zalo":
+            self.queue.append(event)
+            return
+        self.event=event
+        self.start_time=monotonic()
+        self.until=self.start_time+(6 if kind=="zalo" else 4)
+        self.bar.apply_width()
+        self.bar.card.hide()
+        self.bar.card.amount=self.bar.card.target=0
+        self.bar.update()
+
+    def dismiss(self):
+        self.event=None
+        if self.queue:
+            self.alert(*self.queue.popleft())
+        else:
+            self.bar.apply_width()
+
+    def activate(self):
+        action=self.event[3]
+        self.dismiss()
+        if action:
+            action()
+        else:
+            self.show()
+
+    def tick(self):
+        if self.event and monotonic()>=self.until:
+            self.dismiss()
+        if self.focus.end and not self.focus.remaining():
+            self.focus.advance()
+            self.alert("focus",self.focus.stage(),self.focus.text()+"  ·  Phiên "+str(self.focus.round))
+        if self.panel and self.panel.isVisible():
+            self.panel.refresh_focus()
+
+    def downloaded(self,path):
+        self.alert("file","Đã tải xong",path.name,lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent))))
+
+    def message(self,preview,can_reply):
+        if self.zalo.enabled:
+            self.alert("zalo","Zalo · Bấm để trả lời" if can_reply else "Zalo · Mở ứng dụng",
+                       preview,lambda:self.zalo.actions.put(preview) if can_reply else self.open_zalo())
+
+    def open_zalo(self):
+        try:
+            os.startfile(r"shell:AppsFolder\com.vng.zalo")
+        except OSError:
+            self.bar.notify("Không mở được Zalo")
+
+    def status(self,data):
+        before=self.data
+        if data["outputs"] is None:
+            data["outputs"]=before.get("outputs",{})
+        self.data=data
+        devices=data["outputs"]
+        current=data["default"]
+        old=before.get("outputs",{})
+        if before:
+            for device,name in devices.items():
+                if device not in old or (device==current and current!=before.get("default")):
+                    battery=battery_for(name,data["levels"])
+                    self.alert("audio","Đã kết nối" if device not in old else "Đang phát qua",
+                               name if battery is None else f"{battery}%  ·  {name}")
+            for device,name in old.items():
+                if device not in devices:
+                    self.alert("audio","Đã ngắt kết nối",name)
+            if data["mute"] is not None and data["mute"]!=before.get("mute"):
+                self.alert("mic","Micro đã tắt" if data["mute"] else "Micro đã bật","Thiết bị thu mặc định")
+        if current!=before.get("default"):
+            self.bar.sound.expiry=0
+        level,plugged=data["power"]
+        previous,was_plugged=before.get("power",(None,True))
+        if level is not None and not plugged and any(level<=n and (was_plugged or previous is None or previous>n) for n in (20,10,5)):
+            self.alert("battery",f"Pin còn {level}%","Cắm sạc cho máy")
+        for name in devices.values():
+            charge=battery_for(name,data["levels"])
+            prev=battery_for(name,before.get("levels",{}))
+            if charge is not None and charge<=15 and (prev is None or prev>15):
+                self.alert("battery",f"Tai nghe còn {charge}%",name)
+        if self.panel and self.panel.isVisible():
+            self.panel.sync()
+
+    def draw(self,p,w,h):
+        kind,title,detail,_=self.event
+        accent,symbol={"audio":("#8de6fe","\ue7f6"),"file":("#89f0c6","\ue896"),
+            "zalo":("#8dc6ff","Z"),"focus":("#ffac92","\ue916"),
+            "battery":("#ffba79","\ue850"),"mic":("#f9bbec","\ue720")}[kind]
+        elapsed=monotonic()-self.start_time
+        scale=1 if self.bar.reduce else 1-.32*math.exp(-9*elapsed)*math.cos(16*elapsed)
+        p.setPen(Qt.NoPen)
+        p.setBrush(color("#0b0d1d",.74))
+        p.drawRoundedRect(R(0,0,w,h),h/2,h/2)
+        p.setBrush(color(accent,.21))
+        p.drawEllipse(P(21,h/2),14*scale,14*scale)
+        f=font(round(15*scale))
+        if kind!="zalo":
+            f.setFamily("Segoe Fluent Icons")
+        p.setFont(f)
+        p.setPen(QColor(accent))
+        p.drawText(R(5,0,32,h),Qt.AlignCenter,symbol)
+        if w>92:
+            label(p,R(43,1,w-54,17),title,12,700,accent)
+            label(p,R(43,16,w-54,h-17),detail,12,500)
+        if kind=="audio" and not self.bar.reduce:
+            for i in range(2):
+                t=(elapsed*.83+i*.5)%1
+                p.setPen(QPen(color(accent,.46*(1-t)),1))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(P(21,h/2),12+8*t,12+8*t)
+
+from panel_ui import Backdrop,Tabs,Page,Toggle,Output,Light,Action,move_to
+
+class Panel(QDialog):
+    def __init__(self,hub):
+        super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
+        self.hub=hub
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle("HeiuNG · Tiện ích")
+        self.setFixedSize(398,441)
+        self.backdrop=Backdrop(self)
+        self.close_btn=Action(self,(349,24,31,31),"Đóng",self.hide,0xe711,"close")
+        self.strip=Tabs(self)
+        self.tabs=self.strip.buttons
+        self.pages=QStackedWidget(self)
+        self.pages.setGeometry(16,136,366,289)
+        dev=Page(self,0)
+        self.out=Output(dev)
+        self.out.activated.connect(self.output)
+        self.mic=Action(dev,(1,61,177,59),"Micro",self.change_mic,0xe720,"mic")
+        self.mix=Action(dev,(183,61,182,59),"Bộ trộn",self.mixer,0xe9e9)
+        self.mix.setToolTip("Âm lượng từng ứng dụng")
+        self.light=Light(dev)
+        self.debounce=QTimer(self)
+        self.debounce.setSingleShot(True)
+        self.pending_light=None
+        self.debounce.timeout.connect(self.apply_light)
+        self.light.valueChanged.connect(self.light_changed)
+        self.path=Action(dev,(0,194,366,47),"Thư mục tải",self.folder,0xe896)
+        self.zalo=Toggle(dev,242,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd)
+        focus=Page(self,1)
+        self.play=Action(focus,(109,201,148,43),"Bắt đầu",self.toggle,0xe768,"primary")
+        self.skip=Action(focus,(270,201,43,43),"Tiếp theo",self.next,0xe893,"circle")
+        self.restart=Action(focus,(53,201,43,43),"Đặt lại",self.reset,0xe72c,"circle")
+        clips=Page(self,2)
+        self.enabled=Toggle(clips,0,"Lịch sử sao chép",hub.history.enabled,self.history_toggle,0xe8c8)
+        self.list=QListWidget(clips)
+        self.list.setGeometry(0,58,366,184)
+        self.list.setIconSize(QSize(60,35))
+        self.list.setCursor(Qt.PointingHandCursor)
+        self.list.setStyleSheet("""QListWidget{background:#20252e;color:white;border:0;border-radius:13px;
+            font:13px 'Segoe UI';outline:0;padding:4px;}
+            QListWidget::item {padding:8px;border-radius:8px;}
+            QListWidget::item:hover,QListWidget::item:selected{background:#354256;}
+            QScrollBar:vertical {background:transparent;width:6px;}
+            QScrollBar::handle:vertical {background:#576071;border-radius:3px;}""")
+        self.list.itemClicked.connect(self.select)
+        self.clear_btn=QPushButton("Xóa lịch sử",clips)
+        self.clear_btn.setGeometry(267,249,99,34)
+        self.clear_btn.setAutoDefault(False)
+        self.clear_btn.setCursor(Qt.PointingHandCursor)
+        self.clear_btn.setStyleSheet("""QPushButton{background:#2e242d;color:#ffb3b6;border-radius:11px;font:600 12px 'Segoe UI';}
+             QPushButton:hover{background:#523039;}""")
+        self.clear_btn.clicked.connect(hub.history.clear)
+        hub.history.changed.connect(self.refresh_list)
+        self.refresh_list()
+        self.last_out=None
+        self.tab(0)
+
+    def tab(self,i):
+        self.pages.setCurrentIndex(i)
+        for j,b in enumerate(self.tabs):
+            b.setChecked(i==j)
+        move_to(self.strip,i)
+        self.refresh_focus()
+
+    def sync(self):
+        data=self.hub.data
+        level,ac=data.get("power",(None,False))
+        self.backdrop.level,self.backdrop.ac=level,ac
+        self.backdrop.setToolTip("Đang cắm sạc" if ac else "Đang dùng pin")
+        self.backdrop.update()
+        self.pages.widget(0).update()
+        self.mic.setEnabled(data.get("mute") is not None)
+        self.mic.setToolTip("Bật micro" if data.get("mute") else "Tắt micro")
+        self.mic.update()
+        outputs=data.get("outputs",{})
+        current=data.get("default")
+        key=(outputs,current,data.get("levels"))
+        if key!=self.last_out and not self.out.view().isVisible():
+            self.last_out=key
+            self.out.clear()
+            for device,name in outputs.items():
+                charge=battery_for(name,data.get("levels",{}))
+                self.out.addItem(name if charge is None else f"{charge}%  ·  {name}",device)
+            self.out.setCurrentIndex(self.out.findData(current))
+            self.out.setPlaceholderText("Chọn thiết bị âm thanh")
+        value=data.get("brightness")
+        if self.pending_light==value:
+            self.pending_light=None
+        if not self.light.isSliderDown() and not self.debounce.isActive() and self.pending_light is None:
+            self.light.setEnabled(value is not None)
+            self.light.blockSignals(True)
+            self.light.setValue(value or 1)
+            self.light.blockSignals(False)
+        path=self.hub.downloads.folder
+        self.path.detail=self.path.fontMetrics().elidedText(path.name or str(path),Qt.ElideMiddle,155) if path else ""
+        self.path.setToolTip(str(path or ""))
+        self.path.update()
+        self.refresh_focus()
+
+    def light_changed(self,n):
+        if not self.debounce.isActive():
+            self.debounce.start(85)
+
+    def apply_light(self):
+        value=self.light.value()
+        if value!=self.pending_light and (self.pending_light is not None or value!=self.hub.data.get("brightness")):
+            self.pending_light=value
+            self.hub.hardware.request("screen",value)
+
+    def change_mic(self):
+        muted=self.hub.data.get("mute")
+        if muted is not None:
+            self.hub.hardware.request("mic",not muted)
+
+    def output(self,i):
+        device=self.out.itemData(i)
+        if device and device!=self.hub.data.get("default"):
+            self.hub.hardware.request("output",device)
+
+    def mixer(self):
+        self.hide()
+        self.hub.bar.show_mixer()
+
+    def folder(self):
+        path=QFileDialog.getExistingDirectory(self,"Theo dõi tệp tải về",str(self.hub.downloads.folder))
+        if path:
+            self.hub.downloads.start(path)
+            self.hub.bar.settings.setValue("downloads",path)
+            self.sync()
+
+    def zalo_toggle(self,enabled):
+        self.hub.zalo.enabled=enabled
+        self.hub.bar.settings.setValue("zalo",enabled)
+        if self.hub.event and self.hub.event[0]=="zalo":
+            self.hub.dismiss()
+
+    def refresh_focus(self):
+        f=self.hub.focus
+        self.pages.widget(1).update()
+        self.play.icon_id=0xe769 if f.end else 0xe768
+        self.play.setText("Tạm dừng" if f.end else "Tiếp tục" if f.left else "Bắt đầu")
+        self.play.setAccessibleName(self.play.text())
+        self.skip.setEnabled(f.active())
+
+    def toggle(self):
+        self.hub.focus.toggle()
+        self.refresh_focus()
+
+    def reset(self):
+        self.hub.focus.stop()
+        self.refresh_focus()
+
+    def next(self):
+        self.hub.focus.advance()
+        self.refresh_focus()
+
+    def history_toggle(self,enabled):
+        self.hub.history.set_enabled(enabled)
+        self.hub.bar.settings.setValue("history",enabled)
+
+    def refresh_list(self):
+        self.list.clear()
+        history=self.hub.history
+        self.list.setVisible(bool(history.items))
+        self.clear_btn.setVisible(bool(history.items))
+        self.pages.widget(2).update()
+        for _,v in history.items:
+            if isinstance(v,str):
+                item=QListWidgetItem(" ".join(v[:140].split()))
+            else:
+                pix=QPixmap.fromImage(v.scaled(100,65,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+                item=QListWidgetItem(QIcon(pix),f"Ảnh  ·  {v.width()} × {v.height()}")
+            self.list.addItem(item)
+
+    def select(self,item):
+        i=self.list.row(item)
+        if 0<=i<len(self.hub.history.items):
+            self.hub.history.select(i)
+            self.hide()
+
+    def changeEvent(self,e):
+        from PySide6.QtCore import QEvent
+        if e.type()==QEvent.ActivationChange and not self.isActiveWindow() and not QApplication.activePopupWidget() and not QApplication.activeModalWidget():
+            self.hide()
+        super().changeEvent(e)

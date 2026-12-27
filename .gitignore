@@ -1,0 +1,17 @@
+.deps/
+tests/.lib/
+__pycache__/
+*.lnk
+*.log*
+preferences.ini
+lyrics/
+bin/
+dist/
+*.py[cod]
+*.png
+!hanoi.png
+Luma.ico
+.venv/
+.env
+.env.*
+extension/_metadata/

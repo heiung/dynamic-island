@@ -1,0 +1,108 @@
+import sys,tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from island import *
+from hub import Panel
+from PySide6.QtCore import QMimeData,QTemporaryDir
+from PySide6.QtGui import QImage
+from hardware import display,endpoints,microphone,power,Audio,battery_for
+from alerts import Downloads
+app=QApplication([])
+b=Island()
+b.floating=False
+b.theme=3
+tmp=QTemporaryDir()
+b.settings=QSettings(tmp.path()+"/test.ini",QSettings.IniFormat)
+h=b.hub
+a=h.panel=Panel(h)
+out=endpoints()
+data=dict(mute=bool(microphone().GetMute()),outputs=out,default=Audio.GetSpeakers().id,levels={},brightness=display(),power=power())
+h.downloads.start()
+h.status(data)
+a.sync()
+print("Brightness",data["brightness"],"output count",len(out),"mute",data["mute"])
+assert not h.event
+a.grab().save(str(ROOT/"devices.png"))
+a.tab(1)
+a.toggle()
+assert h.focus.remaining() in (1499,1500)
+a.grab().save(str(ROOT/"tests/focus.png"))
+a.toggle()
+assert h.focus.left
+a.toggle()
+h.focus.end=now()-1
+h.tick()
+assert h.focus.rest and h.focus.remaining() in (299,300)
+assert h.event[0]=="focus"
+h.dismiss()
+h.focus.round=4
+h.focus.rest=False
+h.focus.advance()
+assert h.focus.remaining() in (899,900)
+a.reset()
+a.tab(2)
+a.grab().save(str(ROOT/"tests/clipboard.png"))
+mime=QMimeData()
+mime.setText("Example")
+h.history.collect(mime)
+assert not h.history.items
+h.history.set_enabled(True)
+h.history.collect(mime)
+mime.setText("123456")
+h.history.collect(mime)
+assert len(h.history.items)==1
+for i in range(25):
+    mime.setText("Test "+str(i))
+    h.history.collect(mime)
+assert len(h.history.items)==20
+photo=QMimeData()
+photo.setImageData(QImage(10,10,QImage.Format_RGB32))
+h.history.collect(photo)
+assert isinstance(h.history.items[0][1],QImage)
+h.history.items[0]=(0,"expired")
+h.history.expire()
+assert len(h.history.items)==19
+h.history.set_enabled(False)
+assert not h.history.items
+print("Focus, short/long breaks, clipboard capacity, expiry, images, disable OK")
+d=Downloads()
+d.start(tmp.path())
+paths=[]
+d.complete.connect(paths.append)
+file=Path(tmp.path())/"abc.crdownload"
+file.write_bytes(b"test")
+d.scan()
+d.check()
+assert not paths
+finish=file.with_suffix(".txt")
+file.rename(finish)
+d.scan()
+d.check()
+assert not paths
+d.check()
+assert paths==[finish],paths
+print("Downloads OK")
+h.status(dict(data,power=(18,False)))
+assert h.event[0]=="battery"
+h.dismiss()
+h.status(dict(data,mute=not data["mute"]))
+assert h.event[0]=="mic"
+h.dismiss()
+h.status(dict(data,mute=not data["mute"],outputs={**out,"test":"Headphones (Test Buds)"},levels={"Test Buds":61}))
+assert h.event[0]=="audio" and "61%" in h.event[2]
+b.grab().save(str(ROOT/"tests/headphones.png"))
+h.dismiss()
+h.message("Demo",True)
+assert h.event[0]=="zalo"
+h.activate()
+assert h.zalo.actions.get_nowait()=="Demo"
+print("Battery, mic, connection and Zalo action routing OK")
+for i in range(4):
+    b.theme=i
+    b.resize(176,38)
+    b.grab()
+    img=b.background.toImage()
+    for x in range(89,img.width()-2):
+        delta=abs(img.pixelColor(x,10).lightness()-img.pixelColor(x+1,10).lightness())
+        assert delta<4,(x,delta)
+print("All four backgrounds passed seam check")

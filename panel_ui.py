@@ -1,0 +1,312 @@
+"""Seasonal quick panel. Native Qt controls retain keyboard and screen-reader support."""
+from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
+from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
+from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
+    QComboBox,QLabel,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
+from scenes import R,P,rounded,font,label,color,panorama,gradient,spot,THEMES
+
+WHITE="#f8f9ff"
+SOFT="#b1bdcd"
+ACCENTS=("#ffc4d9","#81e5dd","#ffcc92","#a7ccff")
+
+def painter(widget):
+    p=QPainter(widget)
+    p.setRenderHints(QPainter.Antialiasing|QPainter.TextAntialiasing|QPainter.SmoothPixmapTransform)
+    return p
+
+def box(p,r,rad,fill,stroke=None):
+    p.setPen(QPen(QColor(stroke),1) if stroke else Qt.NoPen)
+    p.setBrush(QColor(fill))
+    p.drawRoundedRect(r,rad,rad)
+
+def glyph(p,symbol,x,y,size,ink):
+    f=font(size,400)
+    f.setFamily("Segoe Fluent Icons")
+    p.setFont(f)
+    p.setPen(QColor(ink))
+    p.drawText(R(x-18,y-18,36,36),Qt.AlignCenter,chr(symbol))
+
+def tween(widget):
+    anim=QVariantAnimation(widget)
+    anim.setEasingCurve(QEasingCurve.OutCubic)
+    anim.setDuration(175)
+    def show(value):
+        widget.pos_anim=value
+        widget.update()
+    anim.valueChanged.connect(show)
+    return anim
+
+def move_to(widget,end):
+    widget.motion.stop()
+    if not widget.isVisible() or widget.window().hub.bar.reduce:
+        widget.pos_anim=float(end)
+        widget.update()
+        return
+    widget.motion.setStartValue(float(widget.pos_anim))
+    widget.motion.setEndValue(float(end))
+    widget.motion.start()
+
+def hover(w):
+    return w.underMouse() or w.hasFocus()
+
+def init(w,desc):
+    w.setAccessibleName(desc)
+    w.setCursor(Qt.PointingHandCursor)
+    w.setAttribute(Qt.WA_Hover)
+    if isinstance(w,QPushButton):
+        w.setAutoDefault(False)
+
+class Action(QPushButton):
+    def __init__(self,parent,rect,name,clicked,icon,mode="row"):
+        super().__init__(name,parent)
+        init(self,name)
+        self.mode,self.icon_id=mode,icon
+        self.detail=""
+        self.setGeometry(*rect)
+        self.clicked.connect(clicked)
+        if self.mode in ("circle","close"):
+            self.setToolTip(name)
+
+    def paintEvent(self,event):
+        p=painter(self)
+        w,h=self.width(),self.height()
+        ink=WHITE if self.isEnabled() else "#747f92"
+        active=hover(self) and self.isEnabled()
+        if self.mode in ("circle","close","primary"):
+            main=self.mode=="primary"
+            c=ACCENTS[self.window().hub.bar.theme] if main else color(WHITE,.17 if active else .09)
+            if self.isDown():
+                c=QColor(c).darker(120)
+            box(p,R(0,0,w,h),h/2,c)
+            if main:
+                glyph(p,self.icon_id,26,h/2,15,"#101725")
+                label(p,R(33,0,w-48,h),self.text(),14,650,"#101725",True)
+            else:
+                glyph(p,self.icon_id,w/2,h/2,11 if self.mode=="close" else 16,ink)
+        elif self.mode=="mic":
+            if active:
+                box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
+            muted=self.window().hub.data.get("mute")
+            glyph(p,0xe720 if not muted else 0xf781,23,29,18,"#89dec1" if muted==False else "#ffac87")
+            label(p,R(46,5,115,25),"Micro",14,550)
+            label(p,R(46,27,115,23),{True:"Đã tắt",False:"Đang bật",None:"Không có"}[muted],12,450,SOFT)
+            if self.isEnabled():
+                box(p,R(133,20,33,19),9.5,"#38b78b" if not muted else "#535a6b")
+                box(p,R(135 if muted else 149,22,15,15),7.5,WHITE)
+        else:
+            if active:
+                box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
+            glyph(p,self.icon_id,24,h/2,17,"#ffcc80" if self.detail else "#bda6ff")
+            label(p,R(47,0,w-80,h),self.text(),14,550)
+            if self.detail:
+                p.setFont(font(13,450))
+                p.setPen(QColor(SOFT))
+                p.drawText(R(164,0,w-198,h),Qt.AlignVCenter|Qt.AlignRight,self.detail)
+            glyph(p,0xe76c,w-19,h/2,11,SOFT)
+        p.end()
+
+class Tabs(QWidget):
+    def __init__(self,owner):
+        super().__init__(owner)
+        self.setGeometry(16,86,366,38)
+        self.pos_anim=0.
+        self.motion=tween(self)
+        self.buttons=[]
+        for i,name in enumerate(("Thiết bị","Pomodoro","Clipboard")):
+            button=QPushButton(name,self)
+            button.setCheckable(True)
+            init(button,name)
+            button.setGeometry(3+120*i,3,120,32)
+            button.clicked.connect(lambda checked=False,i=i:owner.tab(i))
+            button.setStyleSheet("""QPushButton{background:transparent;border:0;color:#b1bcce;font:600 13px 'Segoe UI';}
+            QPushButton:checked,QPushButton:hover{color:white;}
+            QPushButton:focus{border:1px solid #93a4c2;border-radius:11px;}""")
+            self.buttons.append(button)
+
+    def paintEvent(self,event):
+        p=painter(self)
+        box(p,R(0,0,366,38),14,color("#000000",.29))
+        x=3+120*self.pos_anim
+        box(p,R(x+.5,3.5,119,31),11,color("#ffffff",.15),color(WHITE,.09))
+        p.end()
+
+class Toggle(QCheckBox):
+    def __init__(self,parent,y,text,checked,slot,icon):
+        super().__init__(text,parent)
+        init(self,text)
+        self.setGeometry(0,y,366,47)
+        self.icon_id=icon
+        self.setChecked(checked)
+        self.pos_anim=float(checked)
+        self.motion=tween(self)
+        self.toggled.connect(lambda state:move_to(self,state))
+        self.toggled.connect(slot)
+
+    def hitButton(self,pos):
+        return self.rect().contains(pos)
+
+    def paintEvent(self,event):
+        p=painter(self)
+        if hover(self):
+            box(p,R(1,1,364,45),13,color(WHITE,.045))
+        glyph(p,self.icon_id,24,23.5,17,"#88bbff")
+        label(p,R(47,0,245,47),self.text(),14,550)
+        x=311
+        box(p,R(x,12.5,40,22),11,"#535a6b")
+        box(p,R(x,12.5,40,22),11,color("#38cc8d",self.pos_anim))
+        box(p,R(x+2+18*self.pos_anim,14.5,18,18),9,WHITE)
+        p.end()
+
+class Output(QComboBox):
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.setGeometry(0,0,366,58)
+        init(self,"Thiết bị phát")
+        self.setView(QListView())
+        self.setStyleSheet("""QComboBox QAbstractItemView {background:#1b2230;color:white;padding:5px;
+        border:1px solid #455269;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
+        QComboBox QAbstractItemView::item:selected{background:#364664;}""")
+
+    def paintEvent(self,event):
+        p=painter(self)
+        if hover(self):
+            box(p,R(1,1,364,56),13,color(WHITE,.05))
+        glyph(p,0xe767,24,29,18,"#8bc6ff")
+        label(p,R(47,6,260,20),"Đầu ra âm thanh",12,450,SOFT)
+        label(p,R(47,23,285,28),self.currentText() or "Chọn thiết bị",15,600)
+        glyph(p,0xe70d,345,29,13,SOFT)
+        p.end()
+
+class Light(QSlider):
+    def __init__(self,parent):
+        super().__init__(Qt.Horizontal,parent)
+        self.setGeometry(0,135,366,47)
+        self.setRange(1,100)
+        init(self,"Độ sáng màn hình")
+        self.setToolTip("Độ sáng màn hình")
+
+    def paintEvent(self,event):
+        p=painter(self)
+        w=self.width()
+        box(p,R(0,0,w,47),16,color(WHITE,.125 if hover(self) else .095))
+        if self.isEnabled():
+            p.setClipPath(rounded(R(0,0,w,47),16))
+            end=46+(w-46)*self.value()/100
+            p.fillRect(R(0,0,end,47),gradient(0,0,w,0,"#fff8e5","#ffce84"))
+            if self.value()<99:
+                box(p,R(end-7,15,3,17),1.5,color("#452812",.26))
+            p.setClipping(False)
+            glyph(p,0xe706,24,23.5,20,"#493521")
+            for rect,ink in [(R(end,0,w-end,47),WHITE),(R(0,0,end,47),"#342c22")]:
+                p.setClipRect(rect)
+                label(p,R(47,0,125,47),"Độ sáng",14,600,ink)
+                label(p,R(303,0,58,47),f"{self.value()}%",14,600,ink,True)
+        else:
+            label(p,R(15,0,345,47),"Màn hình không hỗ trợ chỉnh độ sáng",13,500,SOFT)
+        p.end()
+
+    def adjust_at(self,e):
+        self.setValue(round((e.position().x()-46)*100/(self.width()-46)))
+    def mousePressEvent(self,e):
+        if e.button()==Qt.LeftButton:
+            self.setSliderDown(True)
+            self.adjust_at(e)
+    def mouseMoveEvent(self,e):
+        if self.isSliderDown():
+            self.adjust_at(e)
+    def mouseReleaseEvent(self,e):
+        if self.isSliderDown():
+            self.adjust_at(e)
+            self.setSliderDown(False)
+            self.window().debounce.start(50)
+
+class Page(QWidget):
+    def __init__(self,panel,page):
+        super().__init__()
+        self.panel=panel
+        self.page=page
+        panel.pages.addWidget(self)
+
+    def paintEvent(self,event):
+        p=painter(self)
+        if self.page==0:
+            for y,h in [(0,123),(194,95)]:
+                box(p,R(0,y,366,h),17,color(WHITE,.064))
+            for y in (58,241):
+                p.fillRect(R(46,y,305,.85),color(WHITE,.095))
+            p.fillRect(R(180,71,1,38),color(WHITE,.11))
+        elif self.page==1:
+            f=self.panel.hub.focus
+            accent=ACCENTS[self.panel.hub.bar.theme]
+            spot(p,183,95,102,accent,.09)
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(color(WHITE,.10),5))
+            ring=R(98,10,170,170)
+            p.drawEllipse(ring)
+            ratio=f.remaining()/f.duration() if f.active() else 1.
+            p.setPen(QPen(QColor(accent),5,Qt.SolidLine,Qt.RoundCap))
+            p.drawArc(ring,90*16,-round(360*16*ratio))
+            label(p,R(80,43,206,26),f.stage(),13,600,accent,True)
+            label(p,R(72,64,222,56),f.text(),39,650,WHITE,True)
+            for i in range(4):
+                box(p,R(157+i*14,134,10,5),2.5,accent if i<=(f.round-1)%4 else color(WHITE,.18))
+            label(p,R(0,259,366,25),"25 phút tập trung  ·  5 phút nghỉ  ·  Nghỉ dài sau 4 phiên",12,450,SOFT,True)
+        else:
+            box(p,R(0,0,366,47),15,color(WHITE,.064))
+            hist=self.panel.hub.history
+            if not hist.items:
+                spot(p,183,135,87,ACCENTS[self.panel.hub.bar.theme],.1)
+                glyph(p,0xe8c8,183,119,32,ACCENTS[self.panel.hub.bar.theme])
+                label(p,R(0,146,366,28),"Chưa có bản sao" if hist.enabled else "Lịch sử đang tắt",16,600,WHITE,True)
+                label(p,R(0,175,366,21),"Sao chép văn bản hoặc ảnh để lưu tại đây." if hist.enabled else "Bật để lưu các bản sao mới trong RAM.",13,450,SOFT,True)
+            label(p,R(8,248,255,36),"Tối đa 20 mục  ·  Tự xóa sau 30 phút",12,450,SOFT)
+        p.end()
+
+class Backdrop(QWidget):
+    def __init__(self,panel):
+        super().__init__(panel)
+        self.panel=panel
+        self.setGeometry(0,0,398,441)
+        self.cached=None
+        self.season=None
+        self.level=None
+        self.ac=False
+
+    def paintEvent(self,event):
+        p=painter(self)
+        theme=self.panel.hub.bar.theme
+        edge=rounded(R(.5,.5,397,440),25)
+        p.setClipPath(edge)
+        p.fillRect(self.rect(),gradient(0,120,0,440,"#1c2331","#141820","#11141a"))
+        ratio=self.devicePixelRatioF()
+        if self.season!=(theme,ratio):
+            self.cached=QPixmap(round(398*ratio),round(125*ratio))
+            self.cached.setDevicePixelRatio(ratio)
+            self.cached.fill(Qt.transparent)
+            q=painter(self.cached)
+            q.save()
+            q.scale(.76,.74)
+            panorama(q,theme)
+            q.restore()
+            q.fillRect(R(0,0,398,125),gradient(0,46,0,109,color("#1c2331",0),"#1c2331"))
+            q.fillRect(R(0,0,398,125),gradient(88,0,249,0,color("#1c2331",0),"#1c2331"))
+            q.end()
+            self.season=(theme,ratio)
+        p.drawPixmap(0,0,self.cached)
+        label(p,R(144,15,116,32),"HeiuNG",20,700)
+        caption=THEMES[theme][0].split(" · ")
+        label(p,R(145,44,179,21),caption[1]+"  ·  "+caption[0],12,500,SOFT)
+        if self.level is not None:
+            label(p,R(251,24,60,32),str(self.level)+"%",13,600,WHITE,True)
+            x,y=305,33
+            box(p,R(x,y,25,14),4,color(WHITE,.02),color(WHITE,.68))
+            box(p,R(x+26.5,y+4,2,6),1,color(WHITE,.64))
+            fill="#7be5ad" if self.ac else ("#ff8c88" if self.level<20 else WHITE)
+            box(p,R(x+2,y+2,21*self.level/100,10),2,fill)
+            if self.ac:
+                glyph(p,0xe945,x+12.5,y+7,10,"#102827")
+        p.setClipping(False)
+        p.setPen(QPen(color(WHITE,.17),1))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(edge)
+        p.end()
