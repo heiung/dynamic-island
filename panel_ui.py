@@ -89,8 +89,11 @@ class Action(QPushButton):
                 c=QColor(c).darker(120)
             box(p,R(0,0,w,h),h/2,c)
             if main:
-                glyph(p,self.icon_id,26,h/2,15,"#101725")
-                label(p,R(33,0,w-48,h),self.text(),14,650,"#101725",True)
+                if self.icon_id:
+                    glyph(p,self.icon_id,26,h/2,15,"#101725")
+                    label(p,R(33,0,w-48,h),self.text(),14,650,"#101725",True)
+                else:
+                    label(p,R(10,0,w-20,h),self.text(),14,650,"#101725",True)
             elif soft:
                 label(p,R(10,0,w-20,h),self.text(),14,600,ink,True)
             else:
@@ -98,13 +101,14 @@ class Action(QPushButton):
         elif self.mode=="mic":
             if active:
                 box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
+            cy=h/2
             muted=self.window().hub.data.get("mute")
-            glyph(p,0xe720 if not muted else 0xf781,23,29,18,"#89dec1" if muted==False else "#ffac87")
-            label(p,R(46,5,115,25),"Micro",14,550)
-            label(p,R(46,27,115,23),{True:"Đã tắt",False:"Đang bật",None:"Không có"}[muted],12,450,SOFT)
+            glyph(p,0xe720 if not muted else 0xf781,23,cy,18,"#89dec1" if muted==False else "#ffac87")
+            label(p,R(46,cy-22,115,24),"Micro",14,550)
+            label(p,R(46,cy-1,115,22),{True:"Đã tắt",False:"Đang bật",None:"Không có"}[muted],12,450,SOFT)
             if self.isEnabled():
-                box(p,R(133,20,33,19),9.5,"#38b78b" if not muted else "#535a6b")
-                box(p,R(135 if muted else 149,22,15,15),7.5,WHITE)
+                box(p,R(133,cy-9.5,33,19),9.5,"#38b78b" if not muted else "#535a6b")
+                box(p,R(135 if muted else 149,cy-7.5,15,15),7.5,WHITE)
         else:
             if active:
                 box(p,R(1,1,w-2,h-2),12,color(WHITE,.1 if self.isDown() else .05))
@@ -134,12 +138,10 @@ class BrandButton(QPushButton):
         w,h=self.width(),self.height()
         name=self.window().hub.bar.brand
         hovered=hover(self)
-        if hovered:
-            box(p,R(0,0,w,h),10,color(WHITE,.11 if self.isDown() else .07),color(WHITE,.12))
-        label(p,R(6,1,max(20,w-(28 if hovered else 8)),32),name,20,700,WHITE)
+        label(p,R(6,1,max(20,w-(28 if hovered else 8)),32),name,20,700,color(WHITE,.82 if self.isDown() else 1.0))
         if hovered:
             tw=min(QFontMetricsF(font(20,700)).horizontalAdvance(name),max(0,w-30))
-            glyph(p,0xe70f,6+tw+13,17,12,color(WHITE,.75))
+            glyph(p,0xe70f,6+tw+13,17,12.5,color(WHITE,.80))
         p.end()
 
 class RenameOverlay(QWidget):
@@ -245,10 +247,10 @@ class Tabs(QWidget):
         p.end()
 
 class Toggle(QCheckBox):
-    def __init__(self,parent,y,text,checked,slot,icon):
+    def __init__(self,parent,y,text,checked,slot,icon,height=47):
         super().__init__(text,parent)
         init(self,text)
-        self.setGeometry(0,y,366,47)
+        self.setGeometry(0,y,366,height)
         self.icon_id=icon
         self.setChecked(checked)
         self.pos_anim=float(checked)
@@ -261,22 +263,24 @@ class Toggle(QCheckBox):
 
     def paintEvent(self,event):
         p=painter(self)
+        h=self.height()
+        cy=h/2
         if not self.isEnabled():
             p.setOpacity(.48)
         if hover(self):
-            box(p,R(1,1,364,45),13,color(WHITE,.045))
-        glyph(p,self.icon_id,24,23.5,17,"#88bbff")
-        label(p,R(47,0,245,47),self.text(),14,550)
+            box(p,R(1,1,364,h-2),13,color(WHITE,.045))
+        glyph(p,self.icon_id,24,cy,17,"#88bbff")
+        label(p,R(47,0,245,h),self.text(),14,550)
         x=311
-        box(p,R(x,12.5,40,22),11,"#535a6b")
-        box(p,R(x,12.5,40,22),11,color("#38cc8d",self.pos_anim))
-        box(p,R(x+2+18*self.pos_anim,14.5,18,18),9,WHITE)
+        box(p,R(x,cy-11,40,22),11,"#535a6b")
+        box(p,R(x,cy-11,40,22),11,color("#38cc8d",self.pos_anim))
+        box(p,R(x+2+18*self.pos_anim,cy-9,18,18),9,WHITE)
         p.end()
 
 class Output(QComboBox):
     def __init__(self,parent):
         super().__init__(parent)
-        self.setGeometry(0,0,366,58)
+        self.setGeometry(0,0,366,66)
         init(self,"Thiết bị phát")
         self.setView(QListView())
         self.setStyleSheet("""QComboBox QAbstractItemView {background:#1b2230;color:white;padding:5px;
@@ -285,40 +289,42 @@ class Output(QComboBox):
 
     def paintEvent(self,event):
         p=painter(self)
+        h=self.height()
+        cy=h/2
         if hover(self):
-            box(p,R(1,1,364,56),13,color(WHITE,.05))
-        glyph(p,0xe767,24,29,18,"#8bc6ff")
-        label(p,R(47,6,260,20),"Đầu ra âm thanh",12,450,SOFT)
-        label(p,R(47,23,285,28),self.currentText() or "Chọn thiết bị",15,600)
-        glyph(p,0xe70d,345,29,13,SOFT)
+            box(p,R(1,1,364,h-2),13,color(WHITE,.05))
+        glyph(p,0xe767,24,cy,18,"#8bc6ff")
+        label(p,R(47,cy-23,260,20),"Đầu ra âm thanh",12,450,SOFT)
+        label(p,R(47,cy-5,285,28),self.currentText() or "Chọn thiết bị",15,600)
+        glyph(p,0xe70d,345,cy,13,SOFT)
         p.end()
 
 class Light(QSlider):
     def __init__(self,parent):
         super().__init__(Qt.Horizontal,parent)
-        self.setGeometry(0,135,366,47)
+        self.setGeometry(0,152,366,52)
         self.setRange(1,100)
         init(self,"Độ sáng màn hình")
         self.setToolTip("Độ sáng màn hình")
 
     def paintEvent(self,event):
         p=painter(self)
-        w=self.width()
-        box(p,R(0,0,w,47),16,color(WHITE,.125 if hover(self) else .095))
+        w,h=self.width(),self.height()
+        box(p,R(0,0,w,h),16,color(WHITE,.125 if hover(self) else .095))
         if self.isEnabled():
-            p.setClipPath(rounded(R(0,0,w,47),16))
+            p.setClipPath(rounded(R(0,0,w,h),16))
             end=46+(w-46)*self.value()/100
-            p.fillRect(R(0,0,end,47),gradient(0,0,w,0,"#fff8e5","#ffce84"))
+            p.fillRect(R(0,0,end,h),gradient(0,0,w,0,"#fff8e5","#ffce84"))
             if self.value()<99:
-                box(p,R(end-7,15,3,17),1.5,color("#452812",.26))
+                box(p,R(end-7,(h-18)/2,3,18),1.5,color("#452812",.26))
             p.setClipping(False)
-            glyph(p,0xe706,24,23.5,20,"#493521")
-            for rect,ink in [(R(end,0,w-end,47),WHITE),(R(0,0,end,47),"#342c22")]:
+            glyph(p,0xe706,24,h/2,20,"#493521")
+            for rect,ink in [(R(end,0,w-end,h),WHITE),(R(0,0,end,h),"#342c22")]:
                 p.setClipRect(rect)
-                label(p,R(47,0,125,47),"Độ sáng",14,600,ink)
-                label(p,R(303,0,58,47),f"{self.value()}%",14,600,ink,True)
+                label(p,R(47,0,125,h),"Độ sáng",14,600,ink)
+                label(p,R(303,0,58,h),f"{self.value()}%",14,600,ink,True)
         else:
-            label(p,R(15,0,345,47),"Màn hình không hỗ trợ chỉnh độ sáng",13,500,SOFT)
+            label(p,R(15,0,345,h),"Màn hình không hỗ trợ chỉnh độ sáng",13,500,SOFT)
         p.end()
 
     def adjust_at(self,e):
@@ -346,11 +352,11 @@ class Page(QWidget):
     def paintEvent(self,event):
         p=painter(self)
         if self.page==0:
-            for y,h in [(0,123),(194,143)]:
+            for y,h in [(0,134),(222,114)]:
                 box(p,R(0,y,366,h),17,color(WHITE,.064))
-            for y in (58,241,289):
+            for y in (66,279):
                 p.fillRect(R(46,y,305,.85),color(WHITE,.095))
-            p.fillRect(R(180,71,1,38),color(WHITE,.11))
+            p.fillRect(R(180,79,1,40),color(WHITE,.11))
         elif self.page==2:
             f=self.panel.hub.focus
             accent=ACCENTS[self.panel.hub.bar.theme]

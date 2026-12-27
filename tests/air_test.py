@@ -77,12 +77,15 @@ def test_consent_cache_alerts_and_ui():
             svc.start()
         assert svc.state == "consent" and not called
 
-        # Save idle brand-only (restored 16/700 font size)
+        # Save idle brand-only (restored 16/700 font size) + H1 hover state
         bar.resize(216, 47)
         bar.show()
         bar.frame()
         bar.changed -= 1.0  # finish transition animation immediately
         save_on_dark(bar, OUT_DIR / "verify_taskbar_brand_only.png")
+        bar.setAttribute(Qt.WA_UnderMouse, True)
+        save_on_dark(bar, OUT_DIR / "verify_h1_hover.png")
+        bar.setAttribute(Qt.WA_UnderMouse, False)
 
         panel = h.panel = Panel(h)
         h.data = {"outputs": {"a": "Speaker"}, "default": "a", "power": (97, True), "brightness": 70, "mute": False}
@@ -92,7 +95,15 @@ def test_consent_cache_alerts_and_ui():
         QTest.qWait(150)
         assert panel.consent_overlay.isVisible()
         assert panel.consent_overlay.allow_btn.text() == "Cho phép"
-        panel.grab().save(str(OUT_DIR / "verify_panel_consent_v2.png"))
+        panel.grab().save(str(OUT_DIR / "verify_consent_v3.png"))
+        panel.tab(0)
+        QTest.qWait(80)
+        panel.brand_btn.setAttribute(Qt.WA_UnderMouse, True)
+        panel.brand_btn.update()
+        panel.grab().save(str(OUT_DIR / "verify_panel_devices_v2.png"))
+        panel.brand_btn.setAttribute(Qt.WA_UnderMouse, False)
+        panel.tab(1)
+        QTest.qWait(80)
 
         # 2. Deny button strictly blocks GPS and deletes cache
         QTest.mouseClick(panel.consent_overlay.deny_btn, Qt.LeftButton, pos=panel.consent_overlay.deny_btn.rect().center())
@@ -141,7 +152,13 @@ def test_consent_cache_alerts_and_ui():
         # 4. Warning AQI >= 151 triggers alert once per 4h cooldown
         svc._finish("ok", make_reading(162, 19, "50d"))
         assert len(alerts) == 1 and h.event[0] == "air"
+        bar.resize(h.event_width(), 47)
+        save_on_dark(bar, OUT_DIR / "verify_n2_aqi.png")
         panel.grab().save(str(OUT_DIR / "verify_panel_air_162.png"))
+        h.dismiss()
+        h.alert("update", "Đã cập nhật Kenamic", "Phiên bản 1.3.2")
+        bar.resize(h.event_width(), 47)
+        save_on_dark(bar, OUT_DIR / "verify_n2_notif.png")
         h.dismiss()
         svc._finish("ok", make_reading(170, 19, "50d"))
         assert len(alerts) == 1  # cooled down

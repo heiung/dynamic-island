@@ -4,14 +4,14 @@ import os
 from time import monotonic
 from collections import deque
 from PySide6.QtCore import QObject,Qt,QTimer,QSize,QUrl
-from PySide6.QtGui import QIcon,QPixmap,QDesktopServices,QPen,QColor,QFontMetricsF
+from PySide6.QtGui import QIcon,QPixmap,QDesktopServices,QPen,QColor,QFontMetricsF,QPainter,QLinearGradient
 from PySide6.QtWidgets import (QApplication,QDialog,QFrame,QWidget,QPushButton,
     QHBoxLayout,QVBoxLayout,QLabel,QComboBox,QSlider,QStackedWidget,QListWidget,
     QListWidgetItem,QCheckBox,QFileDialog)
 from hardware import Hardware,battery_for
 from alerts import History,Downloads,Zalo
 from extras import anchor
-from scenes import R,P,font,label,color
+from scenes import R,P,font,label,color,spot
 from updater import Updates,UpdatePage
 from air import AirService,AirPage,LocationConsentOverlay,aqi_meta
 
@@ -218,6 +218,16 @@ class Hub(QObject):
         if self.panel and self.panel.isVisible():
             self.panel.sync()
 
+    def event_width(self):
+        if not self.event:
+            return self.bar.idle_width(True)
+        kind,title,detail,_=self.event
+        if kind=="update" and self.updates.phase=="downloading":
+            return 308
+        tw=max(QFontMetricsF(font(12.5,700)).horizontalAdvance(title),
+               QFontMetricsF(font(11.8,500)).horizontalAdvance(detail))
+        return min(340,max(260,round(48+tw+112)))
+
     def draw(self,p,w,h):
         kind,title,detail,_=self.event
         accent,symbol={"audio":("#8de6fe","\ue7f6"),"file":("#89f0c6","\ue896"),
@@ -229,12 +239,34 @@ class Hub(QObject):
         scale=1 if self.bar.reduce else 1-.32*math.exp(-9*elapsed)*math.cos(16*elapsed)
         docked=getattr(self.bar,"docked",False)
         if docked:
-            p.setPen(QPen(color(accent,.28),1))
-            p.setBrush(color("#14171f",.88))
-            p.drawRoundedRect(R(4.5,4.5,w-9,h-9),8,8)
+            dpr=self.bar.devicePixelRatioF()
+            vkey=(w,h,dpr,accent)
+            if getattr(self,"_veil_key",None)!=vkey:
+                veil=QPixmap(round(w*dpr),round(h*dpr))
+                veil.setDevicePixelRatio(dpr)
+                veil.fill(Qt.transparent)
+                vq=QPainter(veil)
+                vq.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
+                vq.fillRect(R(0,0,w,h),color("#131823",.92))
+                spot(vq,28,h/2,72,accent,.16)
+                vq.fillRect(R(0,0,w,1),color("white",.08))
+                vq.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+                mask=QLinearGradient(0,0,w,0)
+                mask.setColorAt(0.0,QColor(0,0,0,255))
+                mask.setColorAt(0.56,QColor(0,0,0,250))
+                for i in range(1,9):
+                    t=i/8.0
+                    e=1.0-(3*t*t-2*t*t*t)
+                    mask.setColorAt(min(0.999,0.56+0.44*t),QColor(0,0,0,round(250*e)))
+                mask.setColorAt(1.0,QColor(0,0,0,0))
+                vq.fillRect(R(0,0,w,h),mask)
+                vq.end()
+                self._veil_pix=veil
+                self._veil_key=vkey
+            p.drawPixmap(0,0,self._veil_pix)
             cx=25
-            tx=47
-            tw=w-58
+            tx=48
+            tw=max(40,w-96)
         else:
             p.setPen(Qt.NoPen)
             p.setBrush(color("#0b0d1d",.74))
@@ -243,9 +275,9 @@ class Hub(QObject):
             tx=43
             tw=w-54
         p.setPen(Qt.NoPen)
-        p.setBrush(color(accent,.21))
+        p.setBrush(color(accent,.20 if docked else .21))
         p.drawEllipse(P(cx,h/2),14*scale,14*scale)
-        f=font(round(15*scale))
+        f=font(round((14.5 if docked else 15)*scale))
         if kind!="zalo":
             f.setFamily("Segoe Fluent Icons")
         p.setFont(f)
@@ -259,9 +291,13 @@ class Hub(QObject):
             p.setPen(QPen(QColor(accent),2,Qt.SolidLine,Qt.RoundCap))
             p.drawArc(R(cx-14,h/2-14,28,28),90*16,-round(57.6*n))
         if w>92:
-            y_off=4 if docked else 1
-            label(p,R(tx,y_off,tw,17),title,12,700,accent)
-            label(p,R(tx,y_off+15,tw,h-y_off-18 if docked else h-17),detail,12,500)
+            if docked:
+                y0=max(4,(h-33)/2)
+                label(p,R(tx,y0,tw,16),title,12.5,700,accent)
+                label(p,R(tx,y0+17,tw,16),detail,11.8,500,color("white",.92))
+            else:
+                label(p,R(tx,1,tw,17),title,12,700,accent)
+                label(p,R(tx,1+15,tw,h-17),detail,12,500)
         if kind=="audio" and not self.bar.reduce:
             for i in range(2):
                 t=(elapsed*.83+i*.5)%1
@@ -288,8 +324,8 @@ class Panel(QDialog):
         dev=Page(self,0)
         self.out=Output(dev)
         self.out.activated.connect(self.output)
-        self.mic=Action(dev,(1,61,177,59),"Micro",self.change_mic,0xe720,"mic")
-        self.mix=Action(dev,(183,61,182,59),"Bộ trộn",self.mixer,0xe9e9)
+        self.mic=Action(dev,(1,67,177,65),"Micro",self.change_mic,0xe720,"mic")
+        self.mix=Action(dev,(183,67,182,65),"Bộ trộn",self.mixer,0xe9e9)
         self.mix.setToolTip("Âm lượng từng ứng dụng")
         self.light=Light(dev)
         self.debounce=QTimer(self)
@@ -297,9 +333,8 @@ class Panel(QDialog):
         self.pending_light=None
         self.debounce.timeout.connect(self.apply_light)
         self.light.valueChanged.connect(self.light_changed)
-        self.path=Action(dev,(0,194,366,47),"Thư mục tải",self.folder,0xe896)
-        self.zalo=Toggle(dev,242,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd)
-        self.rename_btn=Action(dev,(0,290,366,47),"Tên hiển thị",self.start_rename,0xe70f,tint="accent")
+        self.path=Action(dev,(0,222,366,57),"Thư mục tải",self.folder,0xe896)
+        self.zalo=Toggle(dev,279,"Thông báo Zalo",hub.zalo.enabled,self.zalo_toggle,0xe8bd,height=57)
         self.air_page=AirPage(self)
         focus=Page(self,2)
         self.play=Action(focus,(109,226,148,43),"Bắt đầu",self.toggle,0xe768,"primary")
@@ -358,17 +393,13 @@ class Panel(QDialog):
     def refresh_brand(self):
         name=self.hub.bar.brand
         self.setWindowTitle(f"{name} · Tiện ích")
-        self.rename_btn.detail=self.rename_btn.fontMetrics().elidedText(name,Qt.ElideRight,155)
-        self.rename_btn.setToolTip(f"Tên hiển thị: {name}")
         self.brand_btn.update()
-        self.rename_btn.update()
         self.update_page.refresh()
 
     def refresh_theme(self):
         self.backdrop.season=None
         self.backdrop.update()
         self.brand_btn.update()
-        self.rename_btn.update()
         self.play.update()
         self.update_page.action.update()
         self.rename_overlay.refresh_theme()

@@ -605,7 +605,7 @@ class AirPage(Page):
             if ov is not None and ov.isVisible():
                 self.action_btn.hide()
             else:
-                self.action_btn.icon_id = 0xe81d
+                self.action_btn.icon_id = 0
                 self.action_btn.setText("Cho phép")
                 self.action_btn.setAccessibleName("Cho phép")
                 self.action_btn.show()
@@ -773,14 +773,7 @@ class _GpsAllowButton(QPushButton):
         if self.isDown():
             c = c.darker(118)
         box(p, R(0, 0, w, h), h / 2, c)
-        f_btn = font(13, 650)
-        tw_btn = QFontMetricsF(f_btn).horizontalAdvance(self.text())
-        grp_w = 13.5 + 7.0 + tw_btn
-        gx0 = (w - grp_w) / 2.0
-        glyph(p, 0xe81d, gx0 + 6.75, h / 2, 13.5, "#101725")
-        p.setFont(f_btn)
-        p.setPen(QColor("#101725"))
-        p.drawText(R(gx0 + 20.5, 0, tw_btn + 2.0, h), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        label(p, R(10, 0, w - 20, h), self.text(), 13.5, 650, "#101725", True)
         p.end()
 
 

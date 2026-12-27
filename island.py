@@ -339,7 +339,7 @@ class Island(Surface):
         if getattr(self,"room",176)<56 or self.moving:
             return
         if self.docked:
-            wanted=340 if self.track.title or self.hub.event else self.idle_width(True)
+            wanted=self.hub.event_width() if self.hub.event else (340 if self.track.title else self.idle_width(True))
         else:
             wanted=334 if self.track.title or self.hub.event else self.idle_width(False)
         self.resize(min(wanted,getattr(self,"room",216)),self.height())
@@ -388,7 +388,7 @@ class Island(Surface):
         else:
             self.docked=True
             h=max(24,tb_h-1)
-            wanted=340 if self.track.title or self.hub.event else self.idle_width(True)
+            wanted=self.hub.event_width() if self.hub.event else (340 if self.track.title else self.idle_width(True))
             self.resize(min(wanted,self.room),h)
             self.move(0,tb_top+1)
         if not self.isVisible():
@@ -577,9 +577,10 @@ class Island(Surface):
         edge=None if docked else rounded(R(.5,.5,w-1,h-1),h/2)
         if edge is not None:
             p.setClipPath(edge)
-        self.backdrop(p,self.theme,False,docked,playing_ui)
-        live(p,w,h,self.theme,self.phase,self.power,False,docked)
         if self.hub.event:
+            if not docked:
+                self.backdrop(p,self.theme,False,False,playing_ui)
+                live(p,w,h,self.theme,self.phase,self.power,False,False)
             self.hub.draw(p,w,h)
             if edge is not None:
                 p.setClipping(False)
@@ -591,12 +592,32 @@ class Island(Surface):
                 p.setBrush(Qt.NoBrush)
                 p.drawPath(edge)
             return
+        self.backdrop(p,self.theme,False,docked,playing_ui)
+        live(p,w,h,self.theme,self.phase,self.power,False,docked)
         focused=self.hub.focus.active() and w>152
         hovering=self.underMouse()
         if docked and hovering:
-            p.setPen(QPen(color("white",.095),1))
-            p.setBrush(color("white",.065))
-            p.drawRoundedRect(R(4.5,4.5,w-9,h-9),6,6)
+            dpr=self.devicePixelRatioF()
+            hkey=(w,h,dpr)
+            if getattr(self,"_hover_key",None)!=hkey:
+                glow=layer(w,h,dpr)
+                gq=QPainter(glow)
+                g=QLinearGradient(0,0,w,0)
+                g.setColorAt(0.0,color("white",.09))
+                g.setColorAt(0.58,color("white",.065))
+                g.setColorAt(1.0,color("white",0))
+                gq.fillRect(R(0,0,w,h),g)
+                gq.fillRect(R(0,0,w,1),color("white",.08))
+                gq.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+                mk=QLinearGradient(0,0,w,0)
+                mk.setColorAt(0.0,QColor(0,0,0,255))
+                mk.setColorAt(0.55,QColor(0,0,0,220))
+                mk.setColorAt(1.0,QColor(0,0,0,0))
+                gq.fillRect(R(0,0,w,h),mk)
+                gq.end()
+                self._hover_pix=glow
+                self._hover_key=hkey
+            p.drawPixmap(0,0,self._hover_pix)
         accent=self.accent or ACCENTS[self.theme]
         if tr.title:
             vx=24 if docked else h/2+2
@@ -648,7 +669,7 @@ class Island(Surface):
                     p.setFont(f_brand)
                     p.setPen(color("black",.38))
                     p.drawText(P(left,by+.9),brand_txt)
-                    p.setPen(color("white",.96))
+                    p.setPen(color("white",1.0 if hovering else .96))
                     p.drawText(P(left,by),brand_txt)
                     cx=left+w_br+8.0
                     sy=cy+(fm_s.ascent()-fm_s.descent())*.5
@@ -709,7 +730,7 @@ class Island(Surface):
                 y=cy+(fm.ascent()-fm.descent())*.5+(0 if self.reduce else 12*shift)
                 p.setPen(color("black",alpha*.38))
                 p.drawText(P(left-scroll,y+0.9),text)
-                p.setPen(color("white",alpha*(.45 if karaoke is not None else .96)))
+                p.setPen(color("white",alpha*(.45 if karaoke is not None else (1.0 if hovering and not active else .96))))
                 p.drawText(P(left-scroll,y),text)
                 if karaoke is not None:
                     p.setPen(color("#fffad9",alpha))
