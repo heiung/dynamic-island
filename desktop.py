@@ -2,20 +2,22 @@
 import ctypes as C
 from ctypes import wintypes as W
 import logging
+import os
 import time
 import threading
 import wincom
 from PySide6.QtCore import QObject,Signal
 
 user=C.windll.user32
-dwmapi=C.windll.dwmapi
-user.GetForegroundWindow.restype=W.HWND
+user.WindowFromPoint.argtypes=[W.POINT]
+user.WindowFromPoint.restype=W.HWND
 user.FindWindowW.restype=W.HWND
 user.GetWindowRect.argtypes=[W.HWND,C.POINTER(W.RECT)]
 user.SetWindowPos.argtypes=[W.HWND,W.HWND,C.c_int,C.c_int,C.c_int,C.c_int,W.UINT]
 user.GetClassNameW.argtypes=[W.HWND,W.LPWSTR,C.c_int]
 user.GetWindow.argtypes=[W.HWND,W.UINT]
 user.GetWindow.restype=W.HWND
+user.ShowWindow.argtypes=[W.HWND,C.c_int]
 user.IsWindowVisible.argtypes=[W.HWND]
 user.IsWindowVisible.restype=W.BOOL
 user.GetWindowThreadProcessId.argtypes=[W.HWND,C.POINTER(W.DWORD)]
@@ -23,21 +25,21 @@ user.GetWindowThreadProcessId.restype=W.DWORD
 user.SetWinEventHook.restype=W.HANDLE
 user.SetWinEventHook.argtypes=[W.DWORD,W.DWORD,W.HMODULE,C.c_void_p,W.DWORD,W.DWORD,W.DWORD]
 user.UnhookWinEvent.argtypes=[W.HANDLE]
-dwmapi.DwmGetWindowAttribute.argtypes=[W.HWND,W.DWORD,C.c_void_p,W.DWORD]
-dwmapi.DwmGetWindowAttribute.restype=C.c_long
 
 _WINEVENTPROC=C.WINFUNCTYPE(None,W.HANDLE,W.DWORD,W.HWND,W.LONG,W.LONG,W.DWORD,W.DWORD)
-_SHELL_CLASSES=(
-    "WorkerW","Progman","Shell_TrayWnd","Shell_SecondaryTrayWnd",
-    "Windows.UI.Core.CoreWindow","XamlExplorerHostIslandWindow",
-    "MultitaskingViewFrame","TaskSwitcherWnd","ForegroundStaging",
-    "ApplicationManager_DesktopShellWindow","NotifyIconOverflowWindow",
-    "TopLevelWindowForOverflowXamlIsland","LivePreview",
-)
+
+def restore_without_focus(widget):
+    # Qt showNormal() may activate a minimized tool window despite WA_ShowWithoutActivating.
+    user.ShowWindow(int(widget.winId()),4)  # SW_SHOWNOACTIVATE
 
 def on_top(widget):
-    # SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER
-    user.SetWindowPos(int(widget.winId()), -1,0,0,0,0,0x0213)
+    # Keep keyboard focus in Search (or the current app). Also repair a native
+    # hide that hasn't changed Qt's visibility state.
+    hwnd=int(widget.winId())
+    flags=0x0213  # NOSIZE | NOMOVE | NOACTIVATE | NOOWNERZORDER
+    if widget.isVisible() and not user.IsWindowVisible(hwnd):
+        flags|=0x0040  # SHOWWINDOW
+    user.SetWindowPos(hwnd,-1,0,0,0,0,flags)
 
 def above_tray(widget):
     tray=user.FindWindowW("Shell_TrayWnd",None)
@@ -46,41 +48,39 @@ def above_tray(widget):
     hwnd=int(widget.winId())
     if not hwnd:
         return False
-    h=tray
+    # Start at the front. In fullscreen Explorer can move the taskbar behind
+    # hundreds of windows, well beyond a bounded walk up from the taskbar.
+    h=user.GetWindow(hwnd,0)  # GW_HWNDFIRST
     for _ in range(128):
-        h=user.GetWindow(h,3) # GW_HWNDPREV
-        if not h:
-            return False
         if h==hwnd:
             return True
-    return False
+        if h==tray:
+            return False
+        if not h:
+            break
+        h=user.GetWindow(h,2)  # GW_HWNDNEXT
+    # If a window disappeared during enumeration, rely on the hit test.
+    return True
 
 def bounds(hwnd):
     r=W.RECT()
     user.GetWindowRect(hwnd,C.byref(r))
     return r
 
-def _cloaked(hwnd):
-    flag=W.DWORD()
-    return dwmapi.DwmGetWindowAttribute(hwnd,14,C.byref(flag),C.sizeof(flag))==0 and bool(flag.value)
-
-def _visible_rect(hwnd):
-    r=W.RECT()
-    if dwmapi.DwmGetWindowAttribute(hwnd,9,C.byref(r),C.sizeof(r))==0 and r.right>r.left and r.bottom>r.top:
-        return r
-    return bounds(hwnd)
-
-def fullscreen():
-    hwnd=user.GetForegroundWindow()
-    if not hwnd or not user.IsWindowVisible(hwnd) or _cloaked(hwnd):
+def covered(widget):
+    """Detect a flyout above the Island even if Explorer's tray stays below it."""
+    hwnd=int(widget.winId())
+    if not user.IsWindowVisible(hwnd):
+        return True
+    r=bounds(hwnd)
+    # Use physical coordinates, including negative coordinates on other displays.
+    point=W.POINT((r.left+r.right)//2,(r.top+r.bottom)//2)
+    hit=user.WindowFromPoint(point)
+    if not hit or hit==hwnd:
         return False
-    name=C.create_unicode_buffer(128)
-    user.GetClassNameW(hwnd,name,128)
-    if name.value in _SHELL_CLASSES:
-        return False
-    r=_visible_rect(hwnd)
-    return (r.left<=0 and r.top<=0 and r.bottom>=user.GetSystemMetrics(1) and
-            r.right>=user.GetSystemMetrics(0))
+    pid=W.DWORD()
+    user.GetWindowThreadProcessId(hit,C.byref(pid))
+    return bool(pid.value and pid.value!=os.getpid())
 
 class TrayWatch:
     """Out-of-context WinEvent hooks for instant Z-order recovery on app switches."""

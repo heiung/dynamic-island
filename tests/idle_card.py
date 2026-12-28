@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from island import Island, Card, QApplication, QPainter, QColor, QPixmap, Track, THEMES, P, layer, now, smooth
+from island import live, Island, Card, QApplication, QPainter, QColor, QPixmap, Track, THEMES, P, layer, now, smooth
 
 app = QApplication([])
 air = SimpleNamespace(reading=None)
@@ -87,7 +87,7 @@ assert not pill.draw_idle(None)
 pill.brand = pill.line = "Kenamic"
 pill.track = bar.track
 assert not pill.draw_idle(None)
-print("Pixel comparison with full redraws passed for all eight scenes")
+print("Pixel comparison with full redraws passed for all 18 scenes")
 
 # A fixed clock and playback position isolate scene motion from the transport.
 from unittest.mock import patch
@@ -116,6 +116,28 @@ with patch("scenes.datetime") as clock:
     first=card.grab().toImage()
     clock.now.return_value = datetime(2026,1,1,11,30)
     assert card.grab().toImage()!=first
+# Isolate foreground motion from title scrolling, the meter and the media clock.
+def effect(theme, t, panel, playing, reduced):
+    w,h=(440,192) if panel else (334,38)
+    pix=layer(w,h,1)
+    p=QPainter(pix)
+    try:
+        smooth(p)
+        live(p,w,h,theme,t,panel=panel,playing=playing,reduce=reduced)
+    finally:
+        p.end()
+    return pix.toImage()
+
+assert len(THEMES)==18 and len({s.key for s in THEMES})==18
+for theme in range(8,len(THEMES)):
+    for panel,playing in ((True,True),(False,True),(False,False)):
+        one=effect(theme,.23,panel,playing,False)
+        two=effect(theme,1.62,panel,playing,False)
+        assert one!=two, (theme,panel,playing)
+        assert effect(theme,.23,panel,playing,True)==effect(theme,1.62,panel,playing,True)
+        if panel:
+            assert one.copy(0,152,440,40)==two.copy(0,152,440,40)
+print("10 new effects animate independently on card, playing pill and idle pill")
 print("Wallpaper animation, reduced motion and market clock OK")
 
 # The artwork can drive the palette but must not occupy any playback pixels.
@@ -136,4 +158,4 @@ with patch("scenes.datetime") as clock, patch.object(Track,"elapsed",return_valu
                 pill.art = bar.art = cover
                 assert compact == snapshot(pill.draw)
                 assert expanded == card.grab().toImage()
-print("Disc-free compact and expanded playback on all eight backgrounds OK")
+print("Disc-free compact and expanded playback on all 18 backgrounds OK")

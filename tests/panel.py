@@ -63,10 +63,43 @@ assert a.tabs[0].text()=="Tổng quan"
 click(a.wallpaper)
 assert a.gallery.isVisible() and not a.pages.isVisible()
 g=a.gallery
-click(g.filters.buttons[1])
-assert g.count==5
-click(g.filters.buttons[2])
-assert g.count==3
+assert len(THEMES)==18 and g.filters.count()==5
+assert g.count==18 and g.pages==3 and g.page==0 and not g.prev.isEnabled()
+assert [g.filters.itemText(i).split("  ·")[0] for i in range(5)]==["Tất cả","Di sản","Danh thắng","Đời sống","Văn hóa"]
+assert len({w.geometry().center().y() for w in (g.back,g.filters,g.prev,g.next)})==1
+assert g.back.geometry().right()<g.filters.x() and g.filters.geometry().right()<g.prev.x()
+def pick_group(i):
+    click(g.filters)
+    view=g.filters.view()
+    assert view.isVisible()
+    # Let Qt's guard against the opening click releasing on a list item expire.
+    QTest.qWait(app.doubleClickInterval()+20)
+    QTest.mouseClick(view.viewport(),Qt.LeftButton,pos=view.visualRect(view.model().index(i,0)).center())
+    QTest.qWait(70)
+    assert not view.isVisible() and g.filters.currentIndex()==i and g.isVisible(), (i,view.isVisible(),g.filters.currentIndex(),g.isVisible())
+seen=[]
+for page in range(3):
+    assert g.page==page
+    shown=[tile for tile in g.tiles if tile.isVisible()]
+    assert len(shown)==6
+    for tile in shown:
+        assert g.rect().contains(tile.geometry()) and not g.daily.geometry().intersects(tile.geometry())
+        seen.append(tile.index)
+    if page<2:
+        click(g.next)
+assert seen==list(range(18)) and not g.next.isEnabled()
+click(g.prev)
+assert g.page==1
+members=[]
+for i,keys in enumerate(GROUPS.values(),1):
+    pick_group(i)
+    assert not g.next.isVisible() and not g.prev.isVisible()
+    assert g.count==len(keys) and g.pages==1
+    visible=sorted((w for w in g.tiles if w.isVisible()),key=lambda w:(w.y(),w.x()))
+    assert [THEMES[w.index].key for w in visible]==list(keys)
+    assert g.rect().contains(g.daily.geometry())
+    members.extend(w.index for w in visible)
+assert sorted(members)==list(range(18))
 b.preview_wallpaper(5)
 assert b.display_theme==5 and b.theme==3 and not b.settings.contains("wallpaper")
 b.preview_wallpaper(None)
@@ -77,7 +110,13 @@ click(g.daily)
 assert b.daily
 day=b.theme_day
 b.refresh_day(day+1)
+assert b.theme==8
+b.refresh_day(day+10)
+assert b.theme==17
+b.refresh_day(day+11)
 assert b.theme==0
+b.refresh_day(day+18)
+assert b.theme==7
 b.load_wallpaper()
 assert b.theme==7 and b.daily
 click(g.daily)
@@ -85,7 +124,19 @@ assert not b.daily
 click(g.back)
 assert a.pages.isVisible() and a.wallpaper.detail=="Banh đũa" and b.preview is None
 click(a.wallpaper)
-assert g.count==8
+assert g.count==18 and g.page==1
+click(g.next)
+click(g.tiles[17])
+assert b.theme==17 and b.settings.value("wallpaper")=="phu-quoc"
+b.load_wallpaper()
+assert b.theme==17
+click(g.back)
+click(a.wallpaper)
+assert g.page==2 and g.tiles[17].isVisible() and g.tiles[17].isChecked()
+pick_group(4)
+click(g.tiles[16])
+assert b.theme==16 and b.settings.value("wallpaper")=="tay-nguyen"
+assert sum(t.isChecked() for t in g.tiles)==1
 QTest.keyClick(g.back,Qt.Key_Escape)
 assert a.isVisible() and not g.isVisible()
 click(a.mic)
@@ -142,4 +193,4 @@ click(a.tabs[0])
 assert not a.tabs[1].hasFocus()
 click(a.close_btn)
 assert not a.isVisible()
-print("All panel controls and eight scene headers OK")
+print("Panel controls, 18 scene headers and four wallpaper groups OK")

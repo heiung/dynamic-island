@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
 from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
     QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
-from scenes import R,P,rounded,font,icon_font,label,color,dissolved_panorama,gradient,spot,THEMES,APP_NAME,LIGHT_ACCENTS,ACCENTS,thumbnail
+from scenes import R,P,rounded,font,icon_font,label,color,dissolved_panorama,gradient,spot,THEMES,GROUPS,APP_NAME,LIGHT_ACCENTS,ACCENTS,thumbnail
 
 WHITE="#f8f9ff"
 SOFT="#b1bdcd"
@@ -399,6 +399,45 @@ class Toggle(QCheckBox):
         box(p,R(x+2+18*self.pos_anim,cy-9,18,18),9,c_pal["knob"])
         p.end()
 
+class PanelCombo(QComboBox):
+    def __init__(self,parent,description):
+        super().__init__(parent)
+        init(self,description)
+        self.setView(QListView())
+        self.refresh_theme()
+
+    def refresh_theme(self):
+        if is_light(self):
+            self.setStyleSheet("""QComboBox QAbstractItemView {background:#ffffff;color:#141923;padding:5px;
+            border:1px solid #cbd5e1;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
+            QComboBox QAbstractItemView::item:selected{background:#e2e8f0;color:#141923;}""")
+        else:
+            self.setStyleSheet("""QComboBox QAbstractItemView {background:#1b2230;color:white;padding:5px;
+            border:1px solid #455269;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
+            QComboBox QAbstractItemView::item:selected{background:#364664;}""")
+        self.update()
+
+class WallpaperFilter(PanelCombo):
+    def __init__(self,owner):
+        super().__init__(owner,"Nhóm hình nền")
+        self.setFont(font(13,550))
+        for title,items in zip(("Tất cả",*GROUPS),owner.groups):
+            self.addItem(f"{title}  ·  {len(items)}")
+        self.currentIndexChanged.connect(owner.tab)
+
+    def wheelEvent(self,event):
+        event.ignore()  # Scroll the gallery without accidentally changing group.
+
+    def paintEvent(self,event):
+        p=painter(self)
+        c=pal(is_light(self))
+        box(p,R(.5,.5,self.width()-1,self.height()-1),9,
+            c["soft_btn_hover"] if hover(self) else c["soft_btn"],
+            c["icon_blue"] if self.hasFocus() else c["card_border"])
+        label(p,R(12,0,self.width()-40,self.height()),self.currentText(),13,600,c["ink"])
+        glyph(p,0xe70d,self.width()-17,self.height()/2,11,c["soft"])
+        p.end()
+
 class WallpaperTile(QPushButton):
     def __init__(self,owner,index):
         super().__init__(owner)
@@ -423,8 +462,9 @@ class WallpaperTile(QPushButton):
         c=pal(is_light(self))
         scene=THEMES[self.index]
         selected=self.isChecked()
+        p.translate(0,(self.height()-69)/2)
         if selected or hover(self):
-            box(p,R(1,1,181,67),10,color(c["icon_blue"],.12) if selected else c["hover"],
+            box(p,R(2,-4,179,self.height()-4),10,color(c["icon_blue"],.12) if selected else c["hover"],
                 c["icon_blue"] if self.hasFocus() else None)
         p.save()
         p.setClipPath(rounded(R(10,12,49,44),7))
@@ -446,34 +486,76 @@ class WallpaperPicker(QWidget):
         init(self.back,"Quay lại Tổng quan")
         self.back.setGeometry(0,0,100,38)
         self.back.clicked.connect(panel.close_gallery)
-        self.filters=Tabs(self,("Tất cả","Địa danh","Đời sống"),(106,0,260,38))
+        keys={scene.key:i for i,scene in enumerate(THEMES)}
+        self.groups=[list(range(len(THEMES)))]+[[keys[k] for k in group] for group in GROUPS.values()]
+        self.filters=WallpaperFilter(self)
+        self.prev=QPushButton("‹",self)
+        self.next=QPushButton("›",self)
+        for btn,x,name,delta in ((self.prev,251,"Trang trước",-1),(self.next,332,"Trang sau",1)):
+            init(btn,name)
+            btn.setGeometry(x,2,34,34)
+            btn.clicked.connect(lambda checked=False,d=delta:self.show_page(self.page+d))
         self.tiles=[WallpaperTile(self,i) for i in range(len(THEMES))]
-        self.daily=Toggle(self,340,"Tự đổi nền mỗi ngày",self.bar.daily,self.bar.set_daily,0xe895)
+        self.daily=Toggle(self,310,"Tự đổi nền mỗi ngày",self.bar.daily,self.bar.set_daily,0xe895)
         self.tab(0)
         self.refresh()
         self.hide()
 
+    PAGE_SIZE=6
+    ROW_HEIGHT=82
+    GRID_Y=50
+
     def tab(self,index):
+        if self.filters.currentIndex()!=index:
+            self.filters.setCurrentIndex(index)
+            return
+        self.group=self.groups[index]
+        self.count=len(self.group)
+        self.pages=(self.count+self.PAGE_SIZE-1)//self.PAGE_SIZE
+        selected=self.bar.theme
+        self.show_page(self.group.index(selected)//self.PAGE_SIZE if selected in self.group else 0)
+
+    def show_page(self,page):
         self.bar.preview_wallpaper(None)
-        for i,b in enumerate(self.filters.buttons):
-            b.setChecked(i==index)
-        move_to(self.filters,index)
-        count=0
+        self.page=max(0,min(page,self.pages-1))
+        start=self.page*self.PAGE_SIZE
+        visible=self.group[start:start+self.PAGE_SIZE]
+        self.rows=(len(visible)+1)//2
         for tile in self.tiles:
-            visible=index==0 or (index==1 and tile.index<5) or (index==2 and tile.index>=5)
-            tile.setVisible(visible)
-            if visible:
-                tile.setGeometry(183*(count%2),50+69*(count//2),183,69)
-                count+=1
-        self.count=count
-        self.daily.move(0,64+69*((count+1)//2))
+            if tile.index not in visible:
+                tile.hide()
+        last=self.next
+        for pos,index in enumerate(visible):
+            tile=self.tiles[index]
+            tile.setGeometry(183*(pos%2),self.GRID_Y+self.ROW_HEIGHT*(pos//2),183,self.ROW_HEIGHT)
+            tile.show()
+            QWidget.setTabOrder(last,tile)
+            last=tile
+        QWidget.setTabOrder(last,self.daily)
+        self.daily.move(0,self.GRID_Y+self.ROW_HEIGHT*self.rows+14)
+        self.filters.setGeometry(106 if self.pages>1 else 228,2,138,34)
+        self.prev.setVisible(self.pages>1)
+        self.next.setVisible(self.pages>1)
+        self.prev.setEnabled(self.page>0)
+        self.next.setEnabled(self.page+1<self.pages)
         self.update()
+
+    def wheelEvent(self,e):
+        if self.pages>1 and e.angleDelta().y():
+            self.show_page(self.page+(-1 if e.angleDelta().y()>0 else 1))
+            e.accept()
+        else:
+            e.ignore()
 
     def refresh(self):
         c=pal(is_light(self))
         self.back.setStyleSheet("QPushButton{border:none;text-align:left;border-radius:9px;"
             "font:600 14px 'Segoe UI';color:"+c["ink"]+";background:transparent;}"
             "QPushButton:hover,QPushButton:focus{background:"+c["soft_btn"].name(QColor.HexArgb)+";}")
+        for button in (self.prev,self.next):
+            button.setStyleSheet("QPushButton{border:none;border-radius:8px;font:22px 'Segoe UI';color:"
+                +c["ink"]+";background:transparent;}QPushButton:hover,QPushButton:focus{background:"
+                +c["soft_btn"].name(QColor.HexArgb)+";}QPushButton:disabled{color:"+c["soft"]+";}")
         self.filters.refresh_theme()
         for tile in self.tiles:
             tile.setChecked(tile.index==self.bar.theme)
@@ -485,35 +567,22 @@ class WallpaperPicker(QWidget):
     def paintEvent(self,e):
         p=painter(self)
         c=pal(is_light(self))
-        rows=(self.count+1)//2
-        for y,h in ((50,69*rows),(self.daily.y(),47)):
+        if self.pages>1:
+            label(p,R(285,0,47,38),f"{self.page+1} / {self.pages}",13,600,c["ink"],True)
+        for y,h in ((self.GRID_Y,self.ROW_HEIGHT*self.rows),(self.daily.y(),47)):
             box(p,R(.5,y+.5,365,h-1),11,c["card"],c["card_border"])
-        for i in range(self.count):
-            x,y=(i%2)*183,50+(i//2)*69
+        for i in range(min(self.PAGE_SIZE,self.count-self.page*self.PAGE_SIZE)):
+            x,y=(i%2)*183,self.GRID_Y+(i//2)*self.ROW_HEIGHT
             if i%2:
-                p.fillRect(R(x,y+13,1,43),c["divider"])
+                p.fillRect(R(x,y+13,1,self.ROW_HEIGHT-26),c["divider"])
             if i>=2:
                 p.fillRect(R(x+10,y,163,1),c["divider"])
         p.end()
 
-class Output(QComboBox):
+class Output(PanelCombo):
     def __init__(self,parent):
-        super().__init__(parent)
+        super().__init__(parent,"Thiết bị phát")
         self.setGeometry(0,0,366,56)
-        init(self,"Thiết bị phát")
-        self.setView(QListView())
-        self.refresh_theme()
-
-    def refresh_theme(self):
-        if is_light(self):
-            self.setStyleSheet("""QComboBox QAbstractItemView {background:#ffffff;color:#141923;padding:5px;
-            border:1px solid #cbd5e1;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
-            QComboBox QAbstractItemView::item:selected{background:#e2e8f0;color:#141923;}""")
-        else:
-            self.setStyleSheet("""QComboBox QAbstractItemView {background:#1b2230;color:white;padding:5px;
-            border:1px solid #455269;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
-            QComboBox QAbstractItemView::item:selected{background:#364664;}""")
-        self.update()
 
     def paintEvent(self,event):
         p=painter(self)

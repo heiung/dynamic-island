@@ -106,6 +106,7 @@ class Scene(NamedTuple):
     card_y: int
     pill_y: int
     header_y: int
+    pill_width: int = 133
 
 THEMES = (
     Scene("khue-van-cac","Khuê Văn Các","Hà Nội","#064343","#87e4c2","#087455",0,-7,-9),
@@ -116,7 +117,25 @@ THEMES = (
     Scene("tet","Tết Nguyên Đán","Lễ hội","#60071a","#ffd38b","#a2480b",-16,-12,-16),
     Scene("bia-hoi","Bia hơi vỉa hè","Đời sống","#053c51","#ffc282","#99510d",-9,-17,-21),
     Scene("banh-dua","Banh đũa","Trò chơi dân gian","#1c3724","#d5e794","#526c13",-21,-18,-22),
+    Scene("hoi-an","Hội An","Sông Hoài","#14104b","#ffbb6e","#af5310",0,-7,-13,118),
+    Scene("hue","Huế","Ngọ Môn","#40142e","#ffd087","#9d4067",0,-7,-12,122),
+    Scene("ha-long","Vịnh Hạ Long","Quảng Ninh","#034340","#9ae8df","#087478",0,-6,-11,120),
+    Scene("mu-cang-chai","Mù Cang Chải","Mùa vàng","#04362b","#ffda76","#756310",0,-5,-9,119),
+    Scene("da-lat","Đà Lạt","Hồ Xuân Hương","#033757","#ffbdd2","#805584",0,-6,-12,116),
+    Scene("dong-thap","Đồng Tháp","Sen Tháp Mười","#044347","#ffb5ce","#a43161",0,-4,-9,117),
+    Scene("trung-thu","Trung thu","Đêm hội trăng rằm","#06104a","#ffd66f","#83560f",0,-1,-2,108),
+    Scene("ca-phe","Cà phê Việt Nam","Cà phê phin","#35160e","#ffcb92","#854321",-9,-5,-12,111),
+    Scene("tay-nguyen","Tây Nguyên","Nhà rông","#49100b","#ffbb72","#a03c14",0,0,0,102),
+    Scene("phu-quoc","Phú Quốc","Dinh Cậu","#072846","#ffaf97","#965229",0,-3,-8,112),
 )
+
+# Keep saved keys and the daily rotation independent of the gallery layout.
+GROUPS = {
+    "Di sản": ("khue-van-cac","lang-bac","hue","hoi-an"),
+    "Danh thắng": ("lung-cu","ha-long","mu-cang-chai","da-lat","phu-quoc"),
+    "Đời sống": ("cau-rong","ben-thanh","bia-hoi","ca-phe"),
+    "Văn hóa": ("tet","trung-thu","banh-dua","dong-thap","tay-nguyen"),
+}
 ACCENTS = tuple(s.accent for s in THEMES)
 LIGHT_ACCENTS = tuple(s.light_accent for s in THEMES)
 
@@ -185,8 +204,10 @@ def media_left(w):
 
 def _pill_geometry(theme,h,playing):
     # Reserve a consistent horizontal slot even when the taskbar is taller.
-    height=(58 if playing else 51)+max(0,h-38)
-    return R(0,THEMES[theme].pill_y*(1 if playing else .74),133 if playing else 117,height)
+    scene=THEMES[theme]
+    width=scene.pill_width if playing else round(scene.pill_width*.88)
+    height=round(width*192/440)+max(0,h-38)
+    return R(0,scene.pill_y*(1 if playing else .74),width,height)
 
 def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False,light=False):
     scene=THEMES[theme]
@@ -374,6 +395,186 @@ def _village(p,t):
         oval(p,("#486617","#6e8b14","#a5aa24")[j%3],0,4,2.4,6)
         p.restore()
 
+def _hoi_an(p,t):
+    # Warm pools of light at the silk lanterns, then paper lights on the river.
+    for i,(x,y) in enumerate(((13,50),(71,70),(90,72),(114,73),(67,105),(97,107),(133,111))):
+        spot(p,x,y,17 if i else 29,"#ffdc65",.37+.22*sin(t*2.1+i*2))
+    p.save()
+    p.translate(141,10)
+    p.rotate(8*sin(t*1.65))
+    line(p,"#392039",.75,(0,0),(0,19))
+    oval(p,"#bc2a26",0,25,5.8,7.6)
+    oval(p,"#ff8737",0,25,4,6.4)
+    spot(p,0,25,13,"#ffdb5f",.65+.12*sin(2*t))
+    line(p,"#ffb351",1.2,(0,32),(0,37))
+    p.restore()
+    for i in range(2):
+        u=(t/12+i*.5)%1
+        x,y=8+69*u,142+i*4+sin(12*u+i)
+        p.save()
+        p.setOpacity(min(1,10*u,10*(1-u)))
+        spot(p,x,y,7,"#ff9617",.78)
+        poly(p,"#ff7d25",(x-5,y-2),(x,y),(x+5,y-2),(x+3,y+2),(x-3,y+2))
+        oval(p,"#fffbbd",x,y-2,1.3,2+.4*sin(t*5+i))
+        rect(p,color("#ffda62",.64),x-3,y+4,6,1)
+        p.restore()
+
+def _hue(p,t):
+    # Violet petals drifting down from the crape myrtle at the top left.
+    for i in range(10):
+        u=(t/(5+i*.3)+i*.37)%1
+        p.save()
+        p.translate(9+(i*43)%95+68*u+9*sin(11*u+i),12+139*u)
+        p.rotate(250*u+55*sin(10*u+i))
+        p.setOpacity(sin(pi*u)**.5)
+        oval(p,"#bb49ae",0,0,3.1,1.6)
+        oval(p,"#ffbbec",.7,.4,2.4,1.1)
+        p.restore()
+    spot(p,140,43,37,"#ffdd98",.2+.12*sin(t*1.3))
+
+def _bay(p,t):
+    _water(p,t,False)
+    # A distant sail crosses the sunlit channel.
+    u=(t/22)%1
+    p.save()
+    p.translate(138+66*u,132+.9*sin(t*2))
+    p.setOpacity(min(1,9*u,9*(1-u)))
+    line(p,color("white",.6),.8,(-15,2),(-6,1))
+    poly(p,"#582d21",(-9,-1),(9,-1),(5,2),(-6,2))
+    poly(p,"#fff3c4",(-7,-2),(0,-17),(0,-2))
+    poly(p,"#ffb561",(1,-13),(7,-2),(1,-2))
+    p.restore()
+    for i in range(3):
+        u=(t/13+i*.085)%1
+        x,y=185-167*u,38+9*sin(5*u)+i*5
+        wing=2.3*sin(t*5+i)
+        line(p,color("#264657",.84*sin(pi*u)),1.1,(x-4,y-wing),(x,y+1),(x+4,y-wing))
+
+def _rice(p,t):
+    # A travelling sunlit patch follows the contour of each terrace.
+    for row,(cx,cy,rx,ry) in enumerate(((88,76,40,10),(88,79,57,16),(91,83,76,21),(94,88,87,25))):
+        a=1.52+.94*sin(.91*t-.36*row)
+        for j in range(9):
+            b=a+(j-4)*.078
+            x,y=cx+rx*cos(b),cy+ry*sin(b)
+            line(p,color("#ffec89",.72*(1-abs(j-4)/5)),1.6,(x,y),(x+4,y-ry*cos(b)*4/rx))
+    for i in range(6):
+        p.save()
+        p.translate(-6+i*3,151-i%3*4)
+        p.rotate(18+i*7+7*sin(t*1.65-i*.36))
+        line(p,"#c89d26",.8,(0,0),(0,-20),(4,-30))
+        for j in range(5):
+            oval(p,"#ffe37b",j*.87+(-1 if j%2 else 1),-21-j*2,1.1,2.1)
+        p.restore()
+
+def _da_lat(p,t):
+    # Low clouds drift over the lake and the pine-covered ridge.
+    for i in range(4):
+        p.save()
+        p.translate(120+28*sin(.35*t+1.7*i),62+9*i+2*sin(t*.53+i))
+        p.scale(1,.16)
+        spot(p,0,0,57,"#f5e2ff",.36)
+        p.restore()
+    for i in range(7):
+        u=(t/6.5+i*.43)%1
+        oval(p,color("#ffbad5",sin(pi*u)),13+i*13+9*sin(u*10+i),8+130*u,2.2,1.3)
+    for i in range(8):
+        x=39+i*16+4*sin(t*1.5+i)
+        rect(p,color("#ffcee6",.55+.32*cos(t*2+i)),x,139+i%4*4,8,1)
+
+def _lotus(p,t):
+    # Translucent wing highlights rotate about the dragonfly's thorax.
+    p.save()
+    p.translate(107,32)
+    p.rotate(-32)
+    for side in (-1,1):
+        for j in (-1,1):
+            p.save()
+            p.rotate(side*(90+j*(14+8*sin(t*8))))
+            oval(p,color("#fff9cc",.4+.24*sin(t*8)),8,0,7.6,1.55)
+            p.restore()
+    p.restore()
+    for i in range(3):
+        u=(t/3.1+i*.34)%1
+        p.setPen(QPen(color("#fffac2",.85*(1-u)),.95))
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(P(185,111),1+17*u,1+4*u)
+    spot(p,81,83,25,"#ffed94",.25+.15*sin(t*1.8))
+
+def _moon(p,t):
+    spot(p,155,99,37,"#ffaf20",.43+.23*sin(t*2.7))
+    spot(p,130,35,42,"#fff6ab",.17+.12*sin(t*1.4))
+    for i in range(8):
+        x,y=72+(i*41)%121,6+(i*17)%70
+        glow=(.5+.5*sin(t*2+i*3.7))**3
+        c=color("#fffac6",glow)
+        line(p,c,1,(x-2.6,y),(x+2.6,y))
+        line(p,c,1,(x,y-3.5),(x,y+3.5))
+    spot(p,74,86,5,"#fff0b4",.66+.27*sin(t*3))
+
+def _coffee(p,t):
+    # Match the amber glass behind the painted drop. A bead grows, falls
+    # under gravity, and sends a fading elliptical ripple across the coffee.
+    p.fillRect(R(89,90,8,11),gradient(89,90,97,90,"#e79b3e","#ffbc55","#ef9c37"))
+    u=(t/2.3)%1
+    fall=max(0,(u-.61)/.16)
+    if fall<1:
+        y=90.5+3*min(1,u/.61)+11*fall*fall
+        r=1+1.7*min(1,u/.61)
+        if fall==0:
+            line(p,"#58200a",1.8,(93,90),(93,y))
+        oval(p,"#602008",93,y,r,r*1.28)
+        oval(p,"#ffcc56",92,y+.4,.58,.9)
+    else:
+        v=(u-.77)/.23
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(color("#ffde91",1-v),1))
+        p.drawEllipse(P(93,106),2+19*v,1+3.8*v)
+    for j in range(8):
+        v=(t/6.3+j*.39)%1
+        oval(p,color("#ffedb6",.86*sin(pi*v)),13+j*6+4*sin(v*7+j),107-89*v,1,1)
+
+def _highlands(p,t):
+    # Dust motes in the sun and a breeze carrying coffee leaves past the hall.
+    spot(p,149,51,39,"#ffc75d",.24+.18*sin(t*1.17))
+    for j in range(13):
+        u=(t/5+j*.37)%1
+        x,y=10+(j*53)%170+9*sin(5*u+j),155-u*(50+13*(j%4))
+        oval(p,color("#ffe290",.91*sin(pi*u)),x,y,1,1)
+    for j in range(4):
+        u=(t/(7+j)+j*.29)%1
+        p.save()
+        p.translate(14+12*j+67*u+15*sin(8*u+j),21+j*10+109*u)
+        p.rotate(180*u+50*sin(9*u))
+        p.setOpacity(sin(pi*u)**.6)
+        poly(p,"#84a52e",(-5,0),(-1,-2),(4,0),(1,2))
+        line(p,"#e1bc53",.64,(-5,0),(3,0))
+        p.restore()
+
+def _island(p,t):
+    # The beam sweeps across the sea from Dinh Cậu's lighthouse.
+    a=t*1.24
+    reach=78*sin(a)
+    p.save()
+    p.translate(116,76)
+    p.setBrush(gradient(0,0,reach or .1,0,color("#fffbc6",.67),color("#ffe093",0)))
+    p.setPen(Qt.NoPen)
+    p.drawPolygon(QPolygonF([P(0,0),P(reach,-15),P(reach,9)]))
+    p.restore()
+    spot(p,116,76,16,"#fff59c",.46+.4*cos(a))
+    oval(p,"#fffde2",116,76,1.9,1.7)
+    for i in range(12):
+        u=(t*.4+i*.39)%1
+        x=59+(i*23)%124-11*u
+        y=138+i%4*4-4*u
+        line(p,color("#e4ffff",.8*sin(pi*u)),1.15,(x,y),(x+5,y-1),(x+10,y))
+
+_EFFECTS={
+    "hoi-an":_hoi_an, "hue":_hue, "ha-long":_bay, "mu-cang-chai":_rice,
+    "da-lat":_da_lat, "dong-thap":_lotus, "trung-thu":_moon, "ca-phe":_coffee,
+    "tay-nguyen":_highlands, "phu-quoc":_island,
+}
+
 def live(p,w,h,theme,t,*,panel=False,playing=False,reduce=False):
     key=THEMES[theme].key
     if reduce and key!="ben-thanh":
@@ -389,7 +590,12 @@ def live(p,w,h,theme,t,*,panel=False,playing=False,reduce=False):
         p.setClipRect(R(0,0,min(w,limit),h),Qt.IntersectClip)
         p.translate(0,target.y())
         p.scale(target.width()/440,target.height()/192)
-    if key=="khue-van-cac":
+    if key in _EFFECTS:
+        if panel:
+            # Keep accents and moving reflections clear of the scrubber.
+            p.setClipRect(R(0,0,207,151-THEMES[theme].card_y),Qt.IntersectClip)
+        _EFFECTS[key](p,t)
+    elif key=="khue-van-cac":
         _leaves(p,t,False)
         _water(p,t,False)
     elif key in ("lang-bac","lung-cu"):

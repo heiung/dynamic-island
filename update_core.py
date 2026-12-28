@@ -15,7 +15,7 @@ import time
 import winreg
 import zipfile
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 APP_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{40B932F2-264F-4A30-8861-7663CE7F8D3D}_is1"
 ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"

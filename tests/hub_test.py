@@ -119,7 +119,7 @@ for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
             for x in range(round(89*dpr),round(end_x*dpr)):
                 delta=abs(img.pixelColor(x,y).lightness()-img.pixelColor(x+1,y).lightness())
                 assert delta<4,(light_mode,docked,i,x,delta)
-print("All eight backgrounds passed seam check (docked & floating, dark & light)")
+print("All 18 backgrounds passed seam check (docked & floating, dark & light)")
 for light_mode,bg_hex in ((False,"#202120"),(True,"#eef2f6")):
     b.light=light_mode
     b.docked=True

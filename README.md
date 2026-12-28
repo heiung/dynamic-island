@@ -1,10 +1,10 @@
 # Kenamic
 
-Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên tám nền động về Việt Nam.
+Kenamic là thanh điều khiển nổi trên Taskbar Windows 11 x64. Bạn có thể điều khiển nhạc và video, theo dõi phụ đề và mở nhanh các tiện ích ngay trên 18 nền động về Việt Nam.
 
 **[Tải Kenamic cho Windows 11 x64](https://github.com/heiung/dynamic-island/releases/latest/download/Kenamic-Windows11-x64.zip)** · [Ghi chú phát hành](https://github.com/heiung/dynamic-island/releases/latest) · [Các phiên bản](https://github.com/heiung/dynamic-island/releases)
 
-![Tám nền động Việt Nam](assets/vietnam.png)
+![18 nền động Việt Nam](assets/vietnam.png)
 
 ## Cài nhanh bằng PowerShell (khuyên dùng trên Windows 11 bật Smart App Control)
 
@@ -99,8 +99,12 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 ## Hình nền và điều khiển nhanh
 
 - Bấm chuột giữa trên Island → **Tổng quan → Hình nền**. Rê chuột để xem thử trên thanh và đầu bảng. Bấm để lưu, nhấn mũi tên quay lại hoặc Esc để về Tổng quan.
-- **Địa danh** gồm Khuê Văn Các, Lăng Chủ tịch Hồ Chí Minh, Cầu Rồng, Chợ Bến Thành và Cột cờ Lũng Cú. **Đời sống** gồm Tết Nguyên Đán, Bia hơi vỉa hè và Banh đũa.
-- **Tự đổi nền mỗi ngày** chuyển lần lượt qua tám nền theo ngày trên máy, kể cả sau khi khởi động lại. Chọn thủ công sẽ đặt lại điểm bắt đầu. Tắt công tắc để giữ nền đang dùng. Khi nâng cấp từ bộ bốn mùa, Kenamic bắt đầu với Khuê Văn Các và tắt tự đổi.
+- Mở danh sách nhóm cạnh nút **← Hình nền** để lọc. **Tất cả** có 3 trang, mỗi trang 6 nền. Nhấn mũi tên hoặc cuộn chuột để đổi trang. Khi mở lại, kho hiện trang chứa nền đang dùng.
+  - **Di sản** gồm Khuê Văn Các, Lăng Bác, Huế và Hội An.
+  - **Danh thắng** gồm Cột cờ Lũng Cú, Vịnh Hạ Long, Mù Cang Chải, Đà Lạt và Phú Quốc.
+  - **Đời sống** gồm Cầu Rồng, Chợ Bến Thành, Bia hơi vỉa hè và Cà phê Việt Nam.
+  - **Văn hóa** gồm Tết Nguyên Đán, Trung thu, Banh đũa, Đồng Tháp và Tây Nguyên.
+- **Tự đổi nền mỗi ngày** chuyển lần lượt qua 18 nền theo ngày trên máy, kể cả sau khi khởi động lại. Chọn thủ công sẽ đặt lại điểm bắt đầu. Tắt công tắc để giữ nền đang dùng. Khi nâng cấp từ bộ bốn mùa, Kenamic bắt đầu với Khuê Văn Các và tắt tự đổi.
 - Island, bảng nhạc, menu chuột phải, bảng Tiện ích và Bộ trộn đồng bộ theo Taskbar **sáng / tối** của Windows 11. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Khi phát nhạc hoặc video, Island dành thêm chỗ cho tiêu đề và phụ đề. **Giảm chuyển động** dừng hiệu ứng nền. Đồng hồ Chợ Bến Thành vẫn hiển thị giờ địa phương.
 - **Âm lượng từng ứng dụng** có thanh riêng cho các ứng dụng có phiên âm thanh trên thiết bị mặc định. Các tab cùng trình duyệt dùng chung một thanh. Chọn Làm mới sau khi mở ứng dụng mới.
 - **Hẹn dừng nhạc** tạm dừng phiên phát Windows đang hoạt động sau 15, 30 hoặc 60 phút. Trình phát cần hỗ trợ lệnh tạm dừng của Windows. Chọn Hủy hẹn để bỏ bộ đếm. Thoát ứng dụng cũng hủy hẹn.
@@ -125,7 +129,7 @@ Bấm nút chuột giữa trên Island, bấm biểu tượng bốn ô ở đầ
 3. Chọn thư mục `extension` trong mã nguồn hoặc `%LOCALAPPDATA%\Programs\Kenamic\extension` nếu đã dùng bộ cài. Tải lại các tab nhạc đang mở.
 4. Bật CC trên YouTube hoặc mở chế độ Lời bài hát trong Spotify Web. Khi trang hiển thị dòng đang phát và tên khớp với phiên Windows, Island sẽ thay tiêu đề bằng dòng đó (bật/tắt nhanh qua công tắc **Lời & phụ đề** trong menu chuột phải). Nếu trang không đánh dấu dòng hiện tại, tiêu đề sẽ được giữ lại.
 
-Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotify.com. Nó gửi tên, nghệ sĩ, dòng đang hiện, vị trí phát, thời lượng và tốc độ tới 127.0.0.1 trên máy, cổng 49378. Không lưu lịch sử lời. Nếu đã cài phiên bản trước, bấm Tải lại ở trang tiện ích rồi tải lại tab nhạc để nhận cập nhật thời gian từ trình duyệt. Ứng dụng nhận phiên ưu tiên từ Windows nên cũng có thể hiện nguồn phát khác. Các cột sóng dựa trên mức âm thanh chung của loa mặc định. Nền và vị trí được vẽ trên cửa sổ nổi ở Taskbar chính phía dưới, với các biểu tượng căn giữa và Widgets đã ẩn. Nếu Taskbar không đủ chỗ, tự ẩn hoặc chưa sẵn sàng, Island sẽ nổi gần góc dưới bên trái. Khi có ứng dụng toàn màn hình trên màn hình chính, Island tạm ẩn đi.
+Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotify.com. Nó gửi tên, nghệ sĩ, dòng đang hiện, vị trí phát, thời lượng và tốc độ tới 127.0.0.1 trên máy, cổng 49378. Không lưu lịch sử lời. Nếu đã cài phiên bản trước, bấm Tải lại ở trang tiện ích rồi tải lại tab nhạc để nhận cập nhật thời gian từ trình duyệt. Ứng dụng nhận phiên ưu tiên từ Windows nên cũng có thể hiện nguồn phát khác. Các cột sóng dựa trên mức âm thanh chung của loa mặc định. Nền và vị trí được vẽ trên cửa sổ nổi ở Taskbar chính phía dưới, với các biểu tượng căn giữa và Widgets đã ẩn. Nếu Taskbar không đủ chỗ, tự ẩn, chưa sẵn sàng hoặc vẫn che Island, Island sẽ tạm nổi gần góc dưới bên trái rồi tự trở về. Island luôn bật khi mở Search, Start, chuyển cửa sổ hoặc dùng ứng dụng toàn màn hình. Island không lấy tiêu điểm khi bạn đang nhập. Windows vẫn có thể che lớp phủ trên màn hình khóa, màn hình bảo mật hoặc trong trò chơi toàn màn hình độc quyền.
 
 ## Gỡ cài đặt
 
@@ -143,9 +147,9 @@ Trình gỡ xóa tác vụ đăng nhập, tệp ứng dụng và các lối tắ
 - `python tests/idle_card.py` kiểm tra bảng chờ và các nút điều khiển nhạc.
 - `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.
 - `python tests/panel.py` kiểm tra các nút, danh sách đầu ra và chọn lại liên kết với Clipboard mô phỏng.
-- `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của tám nền.
+- `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của 18 nền.
 - `python tests/features.py` kiểm tra công tắc phụ đề thời gian thực, menu chuột phải Fluent, thao tác kéo, hẹn giờ, bảng âm lượng và màu ảnh bìa với dữ liệu kiểm thử.
-- `python tests/seasons.py` dựng ảnh tám nền Việt Nam.
+- `python tests/seasons.py` dựng ảnh 18 nền Việt Nam.
 - `node tests/captions.cjs` kiểm tra cách chọn dòng và tiêu đề dự phòng với dữ liệu mô phỏng.
 - `python tests/check.py` dựng ảnh xem thử, biểu tượng, kiểm tra bố cục trên màn hình chính khi Taskbar hiện.
 - `python tests/session.py` tạo phiên Windows thử không âm thanh và kiểm tra cổng phụ đề khi Kenamic đang chạy. Cần ba gói winrt-Windows.Media.Playback, winrt-Windows.Media.Core và winrt-Windows.Storage trong tests/.lib.

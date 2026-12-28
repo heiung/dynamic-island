@@ -146,6 +146,12 @@ else:
     b.settings.setValue("location_consent","deny")
     assert b.settings.value("history",False,type=bool)
     b.hub.panel=Panel(b.hub)
+    assert len(island.THEMES)==18
+    gallery=b.hub.panel.gallery
+    assert gallery.pages==3 and gallery.count==18
+    for page in range(gallery.pages):
+        gallery.show_page(page)
+        assert not gallery.grab().isNull()
     for i in range(len(island.THEMES)):
         b.theme=i
         assert not island.illustration(i).isNull()

@@ -6,7 +6,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtGui import QImage
 app=QApplication([])
 b=Island()
-b.dock.layout.connect(lambda *args: print(args,fullscreen(),flush=True))
+b.dock.layout.connect(lambda *args: print(args,b.isVisible(),flush=True))
 b.dock.start()
 QTimer.singleShot(3100,app.quit)
 app.exec()
@@ -15,7 +15,7 @@ b.dock.stopping=True
 assert b.room>0 and b.geometry().x()==0
 b.hide()
 def preview():
-    pic=QPixmap(960,800)
+    pic=QPixmap(960,280+65*len(THEMES))
     pic.fill(QColor("#19191c"))
     p=QPainter(pic)
     smooth(p)
@@ -35,7 +35,7 @@ def preview():
             p.restore()
             if i==len(THEMES)-1:
                 p.save()
-                p.translate(22+480*j,570)
+                p.translate(22+480*j,50+65*len(THEMES))
                 b.card.draw(p)
                 p.restore()
     p.end()

@@ -14,7 +14,7 @@ dpr = screen.devicePixelRatio()
 height = round(screen.geometry().height()*dpr)
 tray = round(48*dpr)
 valid = (height-tray, tray, round(470*dpr))
-with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) as full:
+with TemporaryDirectory() as td:
     bar = island.Island()
     bar.settings = QSettings(str(Path(td)/"test.ini"),QSettings.IniFormat)
     bar.floating = False
@@ -28,10 +28,11 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
     print("Missing layout, auto-hidden taskbar, left alignment and late Explorer OK")
     bar.place(*valid)
     assert bar.isVisible() and bar.x()==0 and bar.docked and bar.y()>=screen.geometry().height()-49
-    full.return_value = True
-    bar.place(*valid)
-    assert not bar.isVisible()
-    full.return_value = False
+    # No foreground-window heuristic should ever hide the Island.
+    for ev in (0x0003,0x0014,0x0015,0x0016,0x0017,0x8004,0x800B):
+        bar.on_shell_event(ev)
+        bar.place(*valid)
+        assert bar.isVisible() and bar.docked
     bar.last_layout -= 8
     bar.check_layout()
     assert bar.isVisible()
@@ -41,7 +42,7 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
     assert bar.hub.panel.isVisible()
     bar.hub.panel.hide()
     bar.hide()
-    print("Normal dock, fullscreen, timeout and repeated open OK")
+    print("Normal dock, shell events, timeout and repeated open OK")
 
     # Regression: 4.5s since last layout must NOT trigger fallback (threshold is 6s)
     bar.place(*valid)
@@ -51,29 +52,56 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
 
     # Regression: Z-order recovery when buried behind Shell_TrayWnd
     raised = []
-    with patch("island.above_tray", return_value=False), patch("island.on_top", side_effect=raised.append):
+    with patch("island.above_tray", return_value=False), patch("island.covered", return_value=False), patch("island.on_top", side_effect=raised.append):
         bar._z_check = 0
         bar.keep_above_tray()
         assert raised == [bar]
         raised.clear()
-        full.return_value = True
         bar._z_check = 0
         bar.card.show()
         bar.keep_above_tray()
-        assert not bar.isVisible() and not bar.card.isVisible() and not raised
-        full.return_value = False
-        bar.place(*valid)
+        assert bar.isVisible() and bar.card.isVisible() and raised == [bar,bar.card]
         raised.clear()
         bar.card.hide()
         bar.card.show_card()
         assert raised == [bar, bar.card], f"Expected [bar, card], got {raised}"
         bar.card.hide()
-    print("Z-order recovery, fullscreen hide and card raise order OK")
+    print("Z-order recovery and card raise order OK")
+
+    # A shell-owned taskbar can stay above all ordinary topmost windows.
+    docked_rect=bar.geometry()
+    with (patch("island.above_tray",return_value=False) as above,
+          patch("island.covered",return_value=True) as cover,
+          patch("island.on_top")):
+        bar.on_shell_event(0x0003)
+        assert bar.isVisible() and not bar.docked and not bar.floating
+        assert bar.geometry().bottom()<docked_rect.top()
+        cover.return_value=False
+        bar.place(*valid)
+        assert not bar.docked and not bar.settings.contains("floating")
+        above.return_value=True
+        bar.on_shell_event(0x0003)
+        assert bar.docked and bar.geometry()==docked_rect
+    print("Temporary fallback for a locked tray and automatic return OK")
 
     # Regression: Dock.measure() emits every tick and tolerates 2 transient UIA misses
     import desktop
     from contextlib import nullcontext
     from types import SimpleNamespace
+
+    # Fullscreen can push the tray more than 128 windows behind the pill.
+    front=list(range(1,205))
+    def neighbor(hwnd,command):
+        if command==0:
+            return front[0]
+        return front[front.index(hwnd)+1]
+    fake_z=SimpleNamespace(FindWindowW=lambda *_:204,GetWindow=neighbor)
+    with patch.object(desktop,"user",fake_z):
+        widget=SimpleNamespace(winId=lambda:2)
+        assert desktop.above_tray(widget)
+        front.reverse()
+        assert not desktop.above_tray(widget)
+    print("Deep z-order and foreground tray OK")
 
     class FakeRect:
         left = 0
@@ -131,30 +159,31 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
     assert find_idx["i"] == 4, f"Expected 4 UIA lookups (ticks 0,3,6,9), got {find_idx['i']}"
     print("Dock per-tick emit and transient UIA miss tolerance OK")
 
-    # Regression: hardened fullscreen() ignores Alt+Tab/shell overlays, cloaked/invisible windows and maximized DWM borders
-    def _rect(l, t, r, b):
-        return SimpleNamespace(left=l, top=t, right=r, bottom=b)
-    def _check_fs(cls_name, vis_rect, visible=True, cloaked=False):
-        class _Buf:
-            value = cls_name
-        fake_u = SimpleNamespace(
-            GetForegroundWindow=lambda: 999,
-            IsWindowVisible=lambda h: visible,
-            GetClassNameW=lambda h, buf, n: None,
-            GetSystemMetrics=lambda i: 1920 if i == 0 else 1080,
-        )
-        with (patch.object(desktop, "user", fake_u),
-              patch.object(desktop.C, "create_unicode_buffer", lambda n: _Buf()),
-              patch.object(desktop, "_cloaked", return_value=cloaked),
-              patch.object(desktop, "_visible_rect", return_value=vis_rect)):
-            return desktop.fullscreen()
-    for shell_cls in ("XamlExplorerHostIslandWindow", "TaskSwitcherWnd", "MultitaskingViewFrame", "ForegroundStaging", "Shell_TrayWnd"):
-        assert not _check_fs(shell_cls, _rect(0, 0, 1920, 1080)), shell_cls
-    assert not _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1080), visible=False)
-    assert not _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1080), cloaked=True)
-    assert not _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1020))  # maximized above taskbar
-    assert _check_fs("Chrome_WidgetWin_1", _rect(0, 0, 1920, 1080))
-    print("Hardened fullscreen() overlay/cloak/maximized checks OK")
+    # Search can cover the pill without changing its order relative to Shell_TrayWnd.
+    for floating, layout in ((False,valid),(True,valid),(False,(0,0,0))):
+        bar.floating=floating
+        bar.place(*layout)
+        before=bar.geometry()
+        with (patch("island.above_tray",return_value=True),
+              patch("island.covered",return_value=True) as obstructed,
+              patch("island.on_top",side_effect=raised.append)):
+            raised.clear()
+            bar.on_shell_event(0x0003)
+            assert raised==[bar] and bar.isVisible() and bar.geometry()==before
+            bar.keep_above_tray()
+            assert raised==[bar], "Guard should back off between events"
+            bar._z_guard_step()
+            assert raised==[bar,bar]
+            obstructed.return_value=False
+            bar._z_guard_step()
+            assert raised==[bar,bar], "No reordering when already visible"
+            bar._z_guard_timer.stop()
+            bar.hide()
+            bar._z_check=0
+            bar.frame()
+            assert bar.isVisible() and bar.geometry()==before and raised[-1] is bar
+    bar.floating=False
+    print("Search overlay, floating/temporary layouts, delayed recovery and hidden frame OK")
 
     # Regression: TrayWatch clean start/refresh/stop and 0ms on_shell_event recovery
     tw = island.TrayWatch(lambda ev: None)
@@ -166,15 +195,12 @@ with TemporaryDirectory() as td, patch("island.fullscreen",return_value=False) a
     raised.clear()
     bar.place(*valid)
     bar.docked = True
-    full.return_value = False
-    with patch("island.above_tray", return_value=False), patch("island.on_top", side_effect=raised.append):
+    with patch("island.above_tray", return_value=False), patch("island.covered", return_value=False), patch("island.on_top", side_effect=raised.append):
         bar.on_shell_event(0x0003)
         assert raised == [bar] and bar._z_guard_timer.isActive()
     bar._z_guard_timer.stop()
     bar.hide()
-    full.return_value = False
-    with patch.object(bar, "place", side_effect=lambda *a: raised.append(("place", a))):
-        raised.clear()
-        bar.on_shell_event(0x0003)
-        assert raised == [("place", valid)]
-    print("TrayWatch lifecycle and 0ms shell-event recovery OK")
+    bar.on_shell_event(0x0003)
+    assert bar.isVisible() and bar.docked
+    bar._z_guard_timer.stop()
+    print("TrayWatch lifecycle and immediate shell-event recovery OK")

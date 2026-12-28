@@ -32,7 +32,7 @@ from PySide6.QtGui import QIcon,QCursor,QImageReader,QImage,QPixmapCache
 from scenes import *
 from controls import player
 from media import Media, Track, Sound, matching
-from desktop import Dock,TrayWatch,fullscreen,on_top,above_tray,animations,taskbar_light
+from desktop import Dock,TrayWatch,covered,restore_without_focus,on_top,above_tray,animations,taskbar_light
 from extras import Mixer,SleepTimer,ContextMenu,anchor,pin,restore,limit
 from hub import Hub
 from air import draw_weather_icon, aqi_meta
@@ -236,6 +236,8 @@ class Island(Surface):
         self.layout_watch.setInterval(3000)
         self.layout_watch.timeout.connect(self.check_layout)
         self._z_check=0
+        self._raising=False
+        self._tray_blocked=False
         self._z_guard_steps=()
         self._z_guard_timer=QTimer(self)
         self._z_guard_timer.setSingleShot(True)
@@ -305,26 +307,24 @@ class Island(Surface):
             on_top(self.context_menu)
 
     def _arm_z_guard(self):
-        self._z_guard_steps=(16,48,110)
+        self._z_guard_steps=(16,48,110,220)
         self._z_guard_timer.start(self._z_guard_steps[0])
         self._z_guard_steps=self._z_guard_steps[1:]
 
     def _z_guard_step(self):
-        if self.docked and self.isVisible() and not above_tray(self) and not fullscreen():
-            self._raise_with_popups()
+        self.keep_above_tray(force=True)
         if self._z_guard_steps:
             nxt=self._z_guard_steps[0]
             self._z_guard_steps=self._z_guard_steps[1:]
             self._z_guard_timer.start(nxt)
 
     def on_shell_event(self,ev):
-        if self.docked and self.isVisible():
-            if not above_tray(self) and not fullscreen():
-                self._raise_with_popups()
-            if ev in (0x0003,0x0014,0x0015,0x0016,0x0017,0x8004):
-                self._arm_z_guard()
-        elif not self.isVisible() and self.dock_rect and ev==0x0003 and not fullscreen():
-            self.place(*self.dock_rect)
+        if self.dock_rect is None:
+            return
+        # Explorer can reorder the taskbar several times during a flyout animation.
+        self.keep_above_tray(force=True)
+        if ev in (0x0003,0x0014,0x0015,0x0016,0x0017,0x8004):
+            self._arm_z_guard()
 
     def nativeEvent(self,eventType,message):
         if eventType==b"windows_generic_MSG" and message:
@@ -333,9 +333,10 @@ class Island(Surface):
                 msg=W.MSG.from_address(int(message))
                 if msg.message in (0x001A,0x031A,0x0320):
                     QTimer.singleShot(80,self.sync_appearance)
-                elif msg.message==0x0047 and self.docked and self.isVisible():
-                    if not above_tray(self) and not fullscreen():
-                        self._raise_with_popups()
+                elif (msg.message in (0x0047,0x0018) and self.dock_rect is not None
+                      and not self._raising and not self._z_guard_timer.isActive()):
+                    # Do not call SetWindowPos recursively from WM_WINDOWPOSCHANGED.
+                    self._z_guard_timer.start(0)
             except Exception:
                 pass
         return super().nativeEvent(eventType,message)
@@ -354,25 +355,33 @@ class Island(Surface):
         if self.last_layout is None or now()-self.last_layout>6:
             self.place(0,0,0)
 
-    def keep_above_tray(self,t=None):
-        if not self.docked or not self.isVisible():
+    def keep_above_tray(self,t=None,*,force=False):
+        if self._raising or self.dock_rect is None or self.moving or QApplication.closingDown():
             return
-        now_t=now() if t is None else t
-        if now_t<self._z_check:
+        t=now() if t is None else t
+        if not force and t<self._z_check:
             return
-        if not above_tray(self):
-            if fullscreen():
-                self.hide()
-                self.card.hide()
-                self._z_check=now_t+.35
-                return
-            self._raise_with_popups()
-            if not above_tray(self):
-                self._z_check=now_t+.35
-            else:
-                self._z_check=0
-        else:
-            self._z_check=0
+        self._z_check=t+.12
+        self._raising=True
+        try:
+            if self.isMinimized():
+                restore_without_focus(self)
+            hidden=not self.isVisible()
+            if hidden:
+                self.show()
+            behind=(self.docked or self._tray_blocked) and not above_tray(self)
+            if hidden or behind or covered(self):
+                self._raise_with_popups()
+                self._z_check=t+.35
+            # A shell flyout may hold the tray above normal topmost windows.
+            # Use the existing temporary placement until the slot is free.
+            if self.press is None and (self._tray_blocked or (behind and not hidden)):
+                blocked=not above_tray(self) and (self._tray_blocked or covered(self))
+                if blocked!=self._tray_blocked:
+                    self._tray_blocked=blocked
+                    self._position(*self.dock_rect)
+        finally:
+            self._raising=False
 
     def reveal(self):
         if self.hub.panel and self.hub.panel.isVisible():
@@ -407,33 +416,25 @@ class Island(Surface):
         self.last_layout=now()
         if self.press is not None:
             return
+        self._position(top,height,start)
+        self.keep_above_tray(force=True)
+
+    def _position(self,top,height,start):
         if self.floating:
+            self._tray_blocked=False
             self.docked=False
             self.room=334
             target_w=334 if self.track.title or self.hub.event else self.idle_width(False)
             if self.width()!=target_w or self.height()!=38:
                 self.resize(target_w,38)
-            screen=restore(self)
-            if screen==QApplication.primaryScreen() and fullscreen():
-                self.hide()
-                self.card.hide()
-                return
-            if not self.isVisible():
-                self.show()
-                on_top(self)
-            elif not above_tray(self):
-                on_top(self)
+            restore(self)
             return
         screen=QApplication.primaryScreen()
         dpr=screen.devicePixelRatio()
         self.room=int(start/dpr)-8
-        if fullscreen():
-            self.hide()
-            self.card.hide()
-            return
         tb_top=round(top/dpr)
         tb_h=round(height/dpr)
-        if self.room<56 or tb_h<28 or top<=0 or top/dpr>=screen.geometry().height():
+        if self._tray_blocked or self.room<56 or tb_h<28 or top<=0 or top/dpr>=screen.geometry().height():
             # Temporary fallback, preserve the user's docking preference.
             self.docked=False
             self.room=334
@@ -449,11 +450,6 @@ class Island(Surface):
                 self.resize(target_w,h)
             if self.x()!=0 or self.y()!=tb_top+1:
                 self.move(0,tb_top+1)
-        if not self.isVisible():
-            self.show()
-            on_top(self)
-        elif not self.docked or not above_tray(self):
-            on_top(self)
 
     def load_wallpaper(self):
         # Old numeric season IDs have no equivalent in the new gallery.
@@ -585,11 +581,11 @@ class Island(Surface):
         t=now()
         dt=min(.14,t-self.last)
         self.last=t
+        self.keep_above_tray(t)
         if not self.isVisible():
             if self.timer.interval()!=220:
                 self.timer.setInterval(220)
             return
-        self.keep_above_tray(t)
         card=self.card
         card_visible=card.isVisible()
         if card_visible and self.dock_rect and not self.moving:
