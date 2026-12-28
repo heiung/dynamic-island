@@ -148,10 +148,12 @@ else:
     b.hub.panel=Panel(b.hub)
     assert len(island.THEMES)==18
     gallery=b.hub.panel.gallery
-    assert gallery.pages==3 and gallery.count==18
-    for page in range(gallery.pages):
-        gallery.show_page(page)
+    assert len(gallery.group)==18 and len(gallery.strip.buttons)==5
+    for index in (1,2,3,4,0):
+        gallery.tab(index)
         assert not gallery.grab().isNull()
+    gallery.slider.setValue(gallery.slider.maximum())
+    assert gallery.slider.value()>0 and not gallery.grab().isNull()
     for i in range(len(island.THEMES)):
         b.theme=i
         assert not island.illustration(i).isNull()

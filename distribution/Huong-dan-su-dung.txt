@@ -23,7 +23,7 @@ SỬ DỤNG
 • Rê chuột hoặc nhấp vào viên thuốc để mở bảng nhạc. Nhấn chuột giữa để mở Tiện ích.
 • Chọn Tổng quan → Hình nền để xem thử và chọn một trong 18 nền.
   Bấm tên nhóm để chọn Di sản, Danh thắng, Đời sống hoặc Văn hóa. Trong mục Tất cả,
-  dùng mũi tên hoặc cuộn chuột để chuyển trang.
+  cuộn dọc để xem toàn bộ 18 nền.
   Bật Tự đổi nền mỗi ngày để luân phiên. Nhấn Esc để về Tổng quan.
 • Chuột phải để mở menu nhanh: Tiện ích, hòa màu ảnh bìa, hẹn dừng,
   bật/tắt phụ đề, định vị thời tiết, giảm chuyển động, mở cùng Windows,

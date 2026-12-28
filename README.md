@@ -99,7 +99,7 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 ## Hình nền và điều khiển nhanh
 
 - Bấm chuột giữa trên Island → **Tổng quan → Hình nền**. Rê chuột để xem thử trên thanh và đầu bảng. Bấm để lưu, nhấn mũi tên quay lại hoặc Esc để về Tổng quan.
-- Mở danh sách nhóm cạnh nút **← Hình nền** để lọc. **Tất cả** có 3 trang, mỗi trang 6 nền. Nhấn mũi tên hoặc cuộn chuột để đổi trang. Khi mở lại, kho hiện trang chứa nền đang dùng.
+- Chọn **Tất cả** rồi cuộn dọc để xem 18 nền, hoặc bấm trực tiếp vào một trong bốn nhóm. Khi mở lại, danh sách tự cuộn đến nền đang dùng.
   - **Di sản** gồm Khuê Văn Các, Lăng Bác, Huế và Hội An.
   - **Danh thắng** gồm Cột cờ Lũng Cú, Vịnh Hạ Long, Mù Cang Chải, Đà Lạt và Phú Quốc.
   - **Đời sống** gồm Cầu Rồng, Chợ Bến Thành, Bia hơi vỉa hè và Cà phê Việt Nam.

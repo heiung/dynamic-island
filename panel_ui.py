@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt,QVariantAnimation,QEasingCurve,QSize,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QPixmap,QPainterPath,QIcon,QFontMetricsF
 from PySide6.QtWidgets import (QApplication,QWidget,QSlider,QCheckBox,QPushButton,
-    QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView)
+    QComboBox,QLabel,QLineEdit,QListWidget,QVBoxLayout,QHBoxLayout,QStackedWidget,QListView,QScrollArea,QScroller)
 from scenes import R,P,rounded,font,icon_font,label,color,dissolved_panorama,gradient,spot,THEMES,GROUPS,APP_NAME,LIGHT_ACCENTS,ACCENTS,thumbnail
 
 WHITE="#f8f9ff"
@@ -330,10 +330,10 @@ class RenameOverlay(QWidget):
         super().mousePressEvent(e)
 
 class Tabs(QWidget):
-    def __init__(self,owner,names=("Tổng quan","Không khí","Pomodoro","Clipboard","Cập nhật"),rect=(16,86,366,38)):
+    def __init__(self,owner,names=("Tổng quan","Không khí","Pomodoro","Clipboard","Cập nhật"),rect=(16,86,366,38),widths=None):
         super().__init__(owner)
         self.setGeometry(*rect)
-        self.step=(self.width()-6)/len(names)
+        self.widths=widths or [(self.width()-6)/len(names)]*len(names)
         self.pos_anim=0.
         self.motion=tween(self)
         self.buttons=[]
@@ -342,7 +342,7 @@ class Tabs(QWidget):
             button.setCheckable(True)
             init(button,name)
             button.setFocusPolicy(Qt.TabFocus)
-            button.setGeometry(3+round(self.step*i),3,round(self.step),32)
+            button.setGeometry(3+round(sum(self.widths[:i])),3,round(self.widths[i]),32)
             button.clicked.connect(lambda checked=False,i=i:owner.tab(i))
             self.buttons.append(button)
         self.refresh_theme()
@@ -363,8 +363,11 @@ class Tabs(QWidget):
         p=painter(self)
         c_pal=pal(is_light(self))
         box(p,R(0,0,self.width(),38),10,c_pal["tab_bg"])
-        x=3+self.step*self.pos_anim
-        box(p,R(x+.5,3.5,self.step-1,31),7,c_pal["tab_pill"],c_pal["tab_pill_border"])
+        i=int(self.pos_anim)
+        fraction=self.pos_anim-i
+        x=3+sum(self.widths[:i])+fraction*self.widths[i]
+        width=self.widths[i]+fraction*(self.widths[min(i+1,len(self.widths)-1)]-self.widths[i])
+        box(p,R(x+.5,3.5,width-1,31),7,c_pal["tab_pill"],c_pal["tab_pill_border"])
         p.end()
 
 class Toggle(QCheckBox):
@@ -399,48 +402,9 @@ class Toggle(QCheckBox):
         box(p,R(x+2+18*self.pos_anim,cy-9,18,18),9,c_pal["knob"])
         p.end()
 
-class PanelCombo(QComboBox):
-    def __init__(self,parent,description):
-        super().__init__(parent)
-        init(self,description)
-        self.setView(QListView())
-        self.refresh_theme()
-
-    def refresh_theme(self):
-        if is_light(self):
-            self.setStyleSheet("""QComboBox QAbstractItemView {background:#ffffff;color:#141923;padding:5px;
-            border:1px solid #cbd5e1;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
-            QComboBox QAbstractItemView::item:selected{background:#e2e8f0;color:#141923;}""")
-        else:
-            self.setStyleSheet("""QComboBox QAbstractItemView {background:#1b2230;color:white;padding:5px;
-            border:1px solid #455269;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
-            QComboBox QAbstractItemView::item:selected{background:#364664;}""")
-        self.update()
-
-class WallpaperFilter(PanelCombo):
-    def __init__(self,owner):
-        super().__init__(owner,"Nhóm hình nền")
-        self.setFont(font(13,550))
-        for title,items in zip(("Tất cả",*GROUPS),owner.groups):
-            self.addItem(f"{title}  ·  {len(items)}")
-        self.currentIndexChanged.connect(owner.tab)
-
-    def wheelEvent(self,event):
-        event.ignore()  # Scroll the gallery without accidentally changing group.
-
-    def paintEvent(self,event):
-        p=painter(self)
-        c=pal(is_light(self))
-        box(p,R(.5,.5,self.width()-1,self.height()-1),9,
-            c["soft_btn_hover"] if hover(self) else c["soft_btn"],
-            c["icon_blue"] if self.hasFocus() else c["card_border"])
-        label(p,R(12,0,self.width()-40,self.height()),self.currentText(),13,600,c["ink"])
-        glyph(p,0xe70d,self.width()-17,self.height()/2,11,c["soft"])
-        p.end()
-
 class WallpaperTile(QPushButton):
     def __init__(self,owner,index):
-        super().__init__(owner)
+        super().__init__(owner.grid)
         self.index=index
         self.bar=owner.bar
         self.setCheckable(True)
@@ -462,16 +426,20 @@ class WallpaperTile(QPushButton):
         c=pal(is_light(self))
         scene=THEMES[self.index]
         selected=self.isChecked()
+        if self.x():
+            p.fillRect(R(0,13,1,self.height()-26),c["divider"])
+        if self.y():
+            p.fillRect(R(10,0,self.width()-20,1),c["divider"])
         p.translate(0,(self.height()-69)/2)
         if selected or hover(self):
-            box(p,R(2,-4,179,self.height()-4),10,color(c["icon_blue"],.12) if selected else c["hover"],
+            box(p,R(2,-4,self.width()-4,self.height()-4),10,color(c["icon_blue"],.12) if selected else c["hover"],
                 c["icon_blue"] if self.hasFocus() else None)
         p.save()
         p.setClipPath(rounded(R(10,12,49,44),7))
         p.drawPixmap(R(10,12,49,44),thumbnail(self.index),R(0,0,98,88))
         p.restore()
-        label(p,R(68,14,111,21),scene.title,13,600,c["ink"])
-        label(p,R(68,35,111,18),scene.subtitle,12,450,c["soft"])
+        label(p,R(65,14,self.width()-69,21),scene.title,13,600,c["ink"])
+        label(p,R(65,35,self.width()-69,18),scene.subtitle,12,450,c["soft"])
         if selected:
             box(p,R(46,44,17,17),8.5,c["icon_blue"],c["surface"])
             glyph(p,0xe73e,54.5,52.5,10,c["primary_ink"])
@@ -482,81 +450,70 @@ class WallpaperPicker(QWidget):
         super().__init__(panel)
         self.bar=panel.hub.bar
         self.setGeometry(16,86,366,387)
-        self.back=QPushButton("  ←  Hình nền",self)
-        init(self.back,"Quay lại Tổng quan")
-        self.back.setGeometry(0,0,100,38)
-        self.back.clicked.connect(panel.close_gallery)
+        self.back=Action(self,(0,2,34,34),"Quay lại Tổng quan",panel.close_gallery,0xe72b,"circle")
         keys={scene.key:i for i,scene in enumerate(THEMES)}
         self.groups=[list(range(len(THEMES)))]+[[keys[k] for k in group] for group in GROUPS.values()]
-        self.filters=WallpaperFilter(self)
-        self.prev=QPushButton("‹",self)
-        self.next=QPushButton("›",self)
-        for btn,x,name,delta in ((self.prev,251,"Trang trước",-1),(self.next,332,"Trang sau",1)):
-            init(btn,name)
-            btn.setGeometry(x,2,34,34)
-            btn.clicked.connect(lambda checked=False,d=delta:self.show_page(self.page+d))
+        self.strip=Tabs(self,("Tất cả",*GROUPS),(42,0,324,38),widths=(52,52,84,66,64))
+        self.scroll=QScrollArea(self)
+        self.scroll.setGeometry(1,52,364,246)
+        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setFocusPolicy(Qt.NoFocus)
+        self.scroll.setAccessibleName("Danh sách hình nền")
+        self.scroll.viewport().setAutoFillBackground(False)
+        QScroller.grabGesture(self.scroll.viewport(),QScroller.TouchGesture)
+        self.grid=QWidget()
+        self.scroll.setWidget(self.grid)
+        self.grid.setAutoFillBackground(False)
+        self.slider=self.scroll.verticalScrollBar()
+        self.slider.setSingleStep(20)
+        self.slider.valueChanged.connect(self.clear_preview)
         self.tiles=[WallpaperTile(self,i) for i in range(len(THEMES))]
         self.daily=Toggle(self,310,"Tự đổi nền mỗi ngày",self.bar.daily,self.bar.set_daily,0xe895)
         self.tab(0)
         self.refresh()
         self.hide()
 
-    PAGE_SIZE=6
-    ROW_HEIGHT=82
-    GRID_Y=50
+    def clear_preview(self):
+        self.bar.preview_wallpaper(None)
 
     def tab(self,index):
-        if self.filters.currentIndex()!=index:
-            self.filters.setCurrentIndex(index)
-            return
+        self.clear_preview()
+        for i,button in enumerate(self.strip.buttons):
+            button.setChecked(i==index)
+        move_to(self.strip,index)
         self.group=self.groups[index]
-        self.count=len(self.group)
-        self.pages=(self.count+self.PAGE_SIZE-1)//self.PAGE_SIZE
-        selected=self.bar.theme
-        self.show_page(self.group.index(selected)//self.PAGE_SIZE if selected in self.group else 0)
-
-    def show_page(self,page):
-        self.bar.preview_wallpaper(None)
-        self.page=max(0,min(page,self.pages-1))
-        start=self.page*self.PAGE_SIZE
-        visible=self.group[start:start+self.PAGE_SIZE]
-        self.rows=(len(visible)+1)//2
+        rows=(len(self.group)+1)//2
+        height=min(rows,3)*82
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn if rows>3 else Qt.ScrollBarAlwaysOff)
+        self.scroll.setFixedHeight(height)
+        width=179 if rows>3 else 182
+        self.grid.setFixedSize(width*2,rows*82)
         for tile in self.tiles:
-            if tile.index not in visible:
+            if tile.index not in self.group:
                 tile.hide()
-        last=self.next
-        for pos,index in enumerate(visible):
-            tile=self.tiles[index]
-            tile.setGeometry(183*(pos%2),self.GRID_Y+self.ROW_HEIGHT*(pos//2),183,self.ROW_HEIGHT)
+        last=self.strip.buttons[-1]
+        for pos,key in enumerate(self.group):
+            tile=self.tiles[key]
+            tile.setGeometry(width*(pos%2),82*(pos//2),width,82)
             tile.show()
             QWidget.setTabOrder(last,tile)
             last=tile
         QWidget.setTabOrder(last,self.daily)
-        self.daily.move(0,self.GRID_Y+self.ROW_HEIGHT*self.rows+14)
-        self.filters.setGeometry(106 if self.pages>1 else 228,2,138,34)
-        self.prev.setVisible(self.pages>1)
-        self.next.setVisible(self.pages>1)
-        self.prev.setEnabled(self.page>0)
-        self.next.setEnabled(self.page+1<self.pages)
+        self.slider.setRange(0,rows*82-height)
+        self.slider.setValue(0)
+        if self.bar.theme in self.group:
+            self.slider.setValue(max(0,self.group.index(self.bar.theme)//2-1)*82)
         self.update()
 
-    def wheelEvent(self,e):
-        if self.pages>1 and e.angleDelta().y():
-            self.show_page(self.page+(-1 if e.angleDelta().y()>0 else 1))
-            e.accept()
-        else:
-            e.ignore()
-
     def refresh(self):
-        c=pal(is_light(self))
-        self.back.setStyleSheet("QPushButton{border:none;text-align:left;border-radius:9px;"
-            "font:600 14px 'Segoe UI';color:"+c["ink"]+";background:transparent;}"
-            "QPushButton:hover,QPushButton:focus{background:"+c["soft_btn"].name(QColor.HexArgb)+";}")
-        for button in (self.prev,self.next):
-            button.setStyleSheet("QPushButton{border:none;border-radius:8px;font:22px 'Segoe UI';color:"
-                +c["ink"]+";background:transparent;}QPushButton:hover,QPushButton:focus{background:"
-                +c["soft_btn"].name(QColor.HexArgb)+";}QPushButton:disabled{color:"+c["soft"]+";}")
-        self.filters.refresh_theme()
+        self.back.update()
+        self.strip.refresh_theme()
+        handle="#a8b2c2" if is_light(self) else "#576071"
+        self.slider.setStyleSheet("QScrollBar:vertical{background:transparent;width:6px;margin:5px 0;}"
+            "QScrollBar::handle:vertical{background:"+handle+";border-radius:3px;min-height:28px;}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
+            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}")
         for tile in self.tiles:
             tile.setChecked(tile.index==self.bar.theme)
             tile.update()
@@ -567,22 +524,28 @@ class WallpaperPicker(QWidget):
     def paintEvent(self,e):
         p=painter(self)
         c=pal(is_light(self))
-        if self.pages>1:
-            label(p,R(285,0,47,38),f"{self.page+1} / {self.pages}",13,600,c["ink"],True)
-        for y,h in ((self.GRID_Y,self.ROW_HEIGHT*self.rows),(self.daily.y(),47)):
+        for y,h in ((50,self.scroll.height()+4),(self.daily.y(),47)):
             box(p,R(.5,y+.5,365,h-1),11,c["card"],c["card_border"])
-        for i in range(min(self.PAGE_SIZE,self.count-self.page*self.PAGE_SIZE)):
-            x,y=(i%2)*183,self.GRID_Y+(i//2)*self.ROW_HEIGHT
-            if i%2:
-                p.fillRect(R(x,y+13,1,self.ROW_HEIGHT-26),c["divider"])
-            if i>=2:
-                p.fillRect(R(x+10,y,163,1),c["divider"])
         p.end()
 
-class Output(PanelCombo):
+class Output(QComboBox):
     def __init__(self,parent):
-        super().__init__(parent,"Thiết bị phát")
+        super().__init__(parent)
         self.setGeometry(0,0,366,56)
+        init(self,"Thiết bị phát")
+        self.setView(QListView())
+        self.refresh_theme()
+
+    def refresh_theme(self):
+        if is_light(self):
+            self.setStyleSheet("""QComboBox QAbstractItemView {background:#ffffff;color:#141923;padding:5px;
+            border:1px solid #cbd5e1;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
+            QComboBox QAbstractItemView::item:selected{background:#e2e8f0;color:#141923;}""")
+        else:
+            self.setStyleSheet("""QComboBox QAbstractItemView {background:#1b2230;color:white;padding:5px;
+            border:1px solid #455269;outline:0;} QComboBox QAbstractItemView::item {padding:9px;border-radius:7px;}
+            QComboBox QAbstractItemView::item:selected{background:#364664;}""")
+        self.update()
 
     def paintEvent(self,event):
         p=painter(self)

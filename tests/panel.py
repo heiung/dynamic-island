@@ -25,7 +25,10 @@ def click(w):
     QTest.mouseClick(w,Qt.LeftButton,pos=w.rect().center())
     QTest.qWait(200)
 click(a.tabs[2])
-assert a.pages.currentIndex()==2 and a.strip.pos_anim==2
+assert a.pages.currentIndex()==2
+if a.strip.pos_anim!=2:
+    QTest.qWait(250)
+assert a.strip.pos_anim==2
 click(a.play)
 assert h.focus.active()
 click(a.skip)
@@ -63,38 +66,44 @@ assert a.tabs[0].text()=="Tổng quan"
 click(a.wallpaper)
 assert a.gallery.isVisible() and not a.pages.isVisible()
 g=a.gallery
-assert len(THEMES)==18 and g.filters.count()==5
-assert g.count==18 and g.pages==3 and g.page==0 and not g.prev.isEnabled()
-assert [g.filters.itemText(i).split("  ·")[0] for i in range(5)]==["Tất cả","Di sản","Danh thắng","Đời sống","Văn hóa"]
-assert len({w.geometry().center().y() for w in (g.back,g.filters,g.prev,g.next)})==1
-assert g.back.geometry().right()<g.filters.x() and g.filters.geometry().right()<g.prev.x()
+tabs=g.strip.buttons
+assert len(THEMES)==18 and g.group==list(range(18))
+assert [t.text() for t in tabs]==["Tất cả","Di sản","Danh thắng","Đời sống","Văn hóa"]
+assert g.back.mode=="circle" and g.back.icon_id==0xe72b and g.back.width()==g.back.height()==34
+assert g.back.toolTip()==g.back.accessibleName()=="Quay lại Tổng quan"
+assert g.back.geometry().center().y()==g.strip.geometry().center().y()
+assert g.back.geometry().right()<g.strip.x()
+for button in tabs:
+    assert button.fontMetrics().horizontalAdvance(button.text())<=button.width()
+    assert g.strip.rect().contains(button.geometry())
+assert g.slider.isVisible() and g.slider.maximum()==6*82 and g.slider.value()==0
+from PySide6.QtGui import QWheelEvent
+def scroll_down():
+    vp=g.scroll.viewport()
+    pt=vp.rect().center()
+    event=QWheelEvent(pt,vp.mapToGlobal(pt),QPoint(),QPoint(0,-120),Qt.NoButton,Qt.NoModifier,Qt.NoScrollPhase,False)
+    app.sendEvent(vp,event)
+    QTest.qWait(40)
+fixed=(g.back.pos(),g.strip.pos(),g.daily.pos())
+def in_view(i):
+    return g.tiles[i].isVisible() and not g.tiles[i].visibleRegion().isEmpty()
+assert in_view(0) and not in_view(17)
+scroll_down()
+assert 0<g.slider.value()<g.scroll.height()
+for _ in range(15):
+    scroll_down()
+    if g.slider.value()==g.slider.maximum():
+        break
+assert in_view(17) and not in_view(0) and g.slider.value()==g.slider.maximum()
+assert fixed==(g.back.pos(),g.strip.pos(),g.daily.pos())
 def pick_group(i):
-    click(g.filters)
-    view=g.filters.view()
-    assert view.isVisible()
-    # Let Qt's guard against the opening click releasing on a list item expire.
-    QTest.qWait(app.doubleClickInterval()+20)
-    QTest.mouseClick(view.viewport(),Qt.LeftButton,pos=view.visualRect(view.model().index(i,0)).center())
-    QTest.qWait(70)
-    assert not view.isVisible() and g.filters.currentIndex()==i and g.isVisible(), (i,view.isVisible(),g.filters.currentIndex(),g.isVisible())
-seen=[]
-for page in range(3):
-    assert g.page==page
-    shown=[tile for tile in g.tiles if tile.isVisible()]
-    assert len(shown)==6
-    for tile in shown:
-        assert g.rect().contains(tile.geometry()) and not g.daily.geometry().intersects(tile.geometry())
-        seen.append(tile.index)
-    if page<2:
-        click(g.next)
-assert seen==list(range(18)) and not g.next.isEnabled()
-click(g.prev)
-assert g.page==1
+    click(tabs[i])
+    assert tabs[i].isChecked() and sum(t.isChecked() for t in tabs)==1
 members=[]
 for i,keys in enumerate(GROUPS.values(),1):
     pick_group(i)
-    assert not g.next.isVisible() and not g.prev.isVisible()
-    assert g.count==len(keys) and g.pages==1
+    assert not g.slider.isVisible() and g.slider.value()==0
+    assert len(g.group)==len(keys)
     visible=sorted((w for w in g.tiles if w.isVisible()),key=lambda w:(w.y(),w.x()))
     assert [THEMES[w.index].key for w in visible]==list(keys)
     assert g.rect().contains(g.daily.geometry())
@@ -124,15 +133,17 @@ assert not b.daily
 click(g.back)
 assert a.pages.isVisible() and a.wallpaper.detail=="Banh đũa" and b.preview is None
 click(a.wallpaper)
-assert g.count==18 and g.page==1
-click(g.next)
+assert len(g.group)==18 and in_view(7)
+g.slider.setValue(g.slider.maximum())
+QTest.qWait(70)
+assert in_view(17)
 click(g.tiles[17])
 assert b.theme==17 and b.settings.value("wallpaper")=="phu-quoc"
 b.load_wallpaper()
 assert b.theme==17
 click(g.back)
 click(a.wallpaper)
-assert g.page==2 and g.tiles[17].isVisible() and g.tiles[17].isChecked()
+assert g.slider.value()==g.slider.maximum() and in_view(17) and g.tiles[17].isChecked()
 pick_group(4)
 click(g.tiles[16])
 assert b.theme==16 and b.settings.value("wallpaper")=="tay-nguyen"
