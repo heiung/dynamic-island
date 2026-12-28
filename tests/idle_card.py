@@ -8,7 +8,7 @@ from island import Island, Card, QApplication, QPainter, QColor, QPixmap, Track,
 app = QApplication([])
 air = SimpleNamespace(reading=None)
 bar = SimpleNamespace(brand="Kenamic", hub=SimpleNamespace(air=air), track=Track(), reduce=False,
-                      phase=4, power=0, accent=None, art=QPixmap(), angle=0,
+                      phase=4, power=0, accent=None,
                       sleep=SimpleNamespace(remaining=lambda: 0))
 card = Card(bar)
 card.amount = 1
@@ -117,3 +117,23 @@ with patch("scenes.datetime") as clock:
     clock.now.return_value = datetime(2026,1,1,11,30)
     assert card.grab().toImage()!=first
 print("Wallpaper animation, reduced motion and market clock OK")
+
+# The artwork can drive the palette but must not occupy any playback pixels.
+cover = QPixmap(32,32)
+cover.fill(QColor("#e73864"))
+with patch("scenes.datetime") as clock, patch.object(Track,"elapsed",return_value=80):
+    clock.now.return_value = datetime(2026,1,1,10,15)
+    pill.reduce = bar.reduce = True
+    for pill.theme in range(len(THEMES)):
+        bar.theme = pill.theme
+        for pill.light in (False,True):
+            bar.light = pill.light
+            for pill.docked, width in ((False,176),(True,334)):
+                pill.resize(width,38)
+                pill.art = bar.art = QPixmap()
+                compact = snapshot(pill.draw)
+                expanded = card.grab().toImage()
+                pill.art = bar.art = cover
+                assert compact == snapshot(pill.draw)
+                assert expanded == card.grab().toImage()
+print("Disc-free compact and expanded playback on all eight backgrounds OK")

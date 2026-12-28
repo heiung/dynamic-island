@@ -60,15 +60,17 @@ assert b.accent is None
 b.reduce=False
 b.place(1020,60,462)
 b.frame()
-old=b.angle
-QTest.qWait(30)
-b.frame()
-assert b.angle!=old
+b.reduce=True
 b.track=tr
-old=b.angle
 b.frame()
-assert b.angle==old
-print("Artwork and rotation OK")
+b.changed=now()-2
+b.notice_end=0
+b.line=tr.title
+with_art=b.grab().toImage()
+b.art=QPixmap()
+assert b.grab().toImage()==with_art
+b.reduce=False
+print("Artwork tint and disc-free playback OK")
 b.move(150,150)
 QTest.mousePress(b,Qt.LeftButton,pos=QPoint(24,14))
 QTest.mouseMove(b,QPoint(112,46))

@@ -7,11 +7,13 @@ import os
 import subprocess
 import sys
 
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT/".deps"))
+import autorun
 import comtypes.client as cc
 from comtypes.shelllink import ShellLink, IShellLinkW
 from comtypes.persist import IPersistFile
 
-ROOT = Path(__file__).resolve().parent
 TARGET = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Kenamic"
 REMOVE_LINK = "Gỡ cài đặt Kenamic.lnk"
 INVENTORY = "licenses/package-files.txt"
@@ -29,18 +31,9 @@ def special_folders():
     return {k: Path(shell.SpecialFolders.Item(k)) for k in ("Startup", "Desktop", "Programs")}
 
 
-def pythonw_for(dest):
-    bundled = dest/"runtime/pythonw.exe"
-    if bundled.is_file():
-        return bundled
-    py = Path(sys.executable)
-    pyw = py.with_name("pythonw.exe")
-    return pyw if pyw.is_file() else py
-
-
 def make_shortcut(dest, path, script="island.py"):
     link = shortcut()
-    link.SetPath(str(pythonw_for(dest)))
+    link.SetPath(str(autorun.pythonw_for(dest)))
     link.SetArguments(f'-B "{dest/script}"')
     link.SetWorkingDirectory(str(dest))
     link.SetIconLocation(str(dest/"Kenamic.ico"), 0)
@@ -170,6 +163,7 @@ def main():
         return
     digest = hashlib.sha256((ROOT/INVENTORY).read_bytes()).hexdigest()
     package_files(ROOT)
+    autorun.configure(ROOT, False)
     links = list(owned_links(ROOT, special_folders()))
     subprocess.Popen(cleanup_command(), cwd=ROOT.parent, env=dict(
         os.environ, KENAMIC_PARENT=str(os.getpid()), KENAMIC_INVENTORY=digest, KENAMIC_NOTIFY="1"),

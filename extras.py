@@ -389,6 +389,7 @@ class ContextMenu(QWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.cached = None
         self.season = None
+        self.autorun_enabled = False
         self.hit = {}
         self.layout_info = {}
         self.hover = ""
@@ -482,6 +483,7 @@ class ContextMenu(QWidget):
 
     def popup(self, from_tray=False):
         b = self.bar
+        self.autorun_enabled = b.is_autorun()
         self.setAccessibleName(f"{b.brand} · Menu nhanh")
         self.resize_for_state()
         self.hover = ""
@@ -513,7 +515,7 @@ class ContextMenu(QWidget):
         if key == "reduce":
             return bool(b.reduce)
         if key == "autorun":
-            return bool(b.is_autorun())
+            return self.autorun_enabled
         return False
 
     def _draw_switch(self, p, x, cy, on, light=False):
@@ -648,7 +650,8 @@ class ContextMenu(QWidget):
             b.set_reduce(not b.reduce)
             self.update()
         elif key == "autorun":
-            b.set_autorun(not b.is_autorun())
+            b.set_autorun(not self.autorun_enabled)
+            self.autorun_enabled = b.is_autorun()
             self.update()
         elif key == "quit":
             self.close()

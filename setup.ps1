@@ -227,6 +227,7 @@ print("Verified signed release:", info["version"])
                 throw "Target folder contains unrelated files: $dest"
             }
         }
+        $fresh = -not (Test-Path -LiteralPath (Join-Path $dest 'island.py'))
         New-Item -ItemType Directory -Path $dest -Force | Out-Null
         $oldRuntime = Join-Path $dest 'runtime'
         if (Test-Path -LiteralPath $oldRuntime) {
@@ -354,7 +355,7 @@ update_core._clean_artifacts(dest)
         $invSorted = $invFiles | Sort-Object -Unique
         [IO.File]::WriteAllText($inventoryPath, (($invSorted -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
 
-        Write-Host '[6/6] Creating shortcuts (Start Menu, Desktop, Startup, Uninstall) and launching...'
+        Write-Host '[6/6] Creating shortcuts, configuring Windows logon and launching...'
         # Use uninstall.make_shortcut (IShellLinkW/IPersistFile) so Unicode shortcut filenames work on all locales.
         $lnkScript = Join-Path $tempDir 'make_links.py'
         @'
@@ -377,7 +378,17 @@ uninstall.make_shortcut(dest, dest / uninstall.REMOVE_LINK, "uninstall.py")
         }
 
         $mainLnk = Join-Path $dest 'Kenamic.lnk'
-        foreach ($folder in @($programsDir, $startupDir, $desktopDir)) {
+        $folders = @($programsDir, $desktopDir)
+        $autorun = Join-Path $dest 'autorun.py'
+        if ($env:KENAMIC_TEST_ROOT -or -not (Test-Path -LiteralPath $autorun)) {
+            # Isolated test directories and older releases use local shortcuts only.
+            if ($fresh) { $folders += $startupDir }
+        } else {
+            $mode = if ($fresh) { '--fresh' } else { '--reinstall' }
+            & $python -B $autorun $mode
+            if ($LASTEXITCODE) { Write-Warning 'Could not configure Kenamic in Task Scheduler.' }
+        }
+        foreach ($folder in $folders) {
             if (-not (Test-Path -LiteralPath $folder)) {
                 New-Item -ItemType Directory -Path $folder -Force | Out-Null
             }
@@ -399,7 +410,7 @@ uninstall.make_shortcut(dest, dest / uninstall.REMOVE_LINK, "uninstall.py")
         Write-Host ("DONE! Kenamic " + $release.tag_name + " is installed and running (PID " + $proc.Id + ").") -ForegroundColor Green
         Write-Host ("Folder:    " + $dest)
         Write-Host ("Extension: " + (Join-Path $dest 'extension'))
-        Write-Host 'Shortcuts created on Desktop, Start Menu, and Startup (auto-start with Windows).'
+        Write-Host 'Shortcuts created on Desktop and Start Menu. Manage automatic launch in the Kenamic menu.'
     } finally {
         if (Test-Path -LiteralPath $tempDir) {
             Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue

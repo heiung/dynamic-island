@@ -26,6 +26,8 @@ SỬ DỤNG
 • Chuột phải để mở menu nhanh: Tiện ích, hòa màu ảnh bìa, hẹn dừng,
   bật/tắt phụ đề, định vị thời tiết, giảm chuyển động, mở cùng Windows,
   đưa về góc trái Taskbar (khi đang nổi) hoặc thoát.
+• “Mở cùng Windows” dùng Task Scheduler cho tài khoản hiện tại, kể cả khi dùng pin.
+  Tắt mục này để xóa tác vụ. Khi nâng cấp, mở Kenamic một lần để chuyển lối tắt cũ.
 • Xem hướng dẫn đầy đủ trong Kenamic\README.md.
 • Mở thẻ Cập nhật để kiểm tra và cài phiên bản mới từ GitHub.
 • Lịch sử Clipboard là tùy chọn, mặc định tắt khi cài mới.

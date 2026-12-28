@@ -4,13 +4,13 @@
 
 1. Đặt `VERSION` dạng X.Y.Z trong `update_core.py`. Giữ nguyên tên gói và thư mục `Kenamic/` để trình cập nhật cũ đọc được.
 2. Dùng Python 3.14.7 x64. Khi thay thư viện, đồng bộ phiên bản trong `requirements.txt`, mã SHA-256 của wheel trong `distribution/windows.lock` và thông báo giấy phép trong `distribution/build.py`. Cài vào thư mục `.deps` sạch bằng lệnh dưới.
-3. Từ thư mục gốc, chạy kiểm thử cục bộ. Phép thử độ sáng tạm đổi hai điểm phần trăm rồi khôi phục.
+3. Từ thư mục gốc, chạy kiểm thử cục bộ. Phép thử đăng nhập tạo tác vụ tạm cho tài khoản hiện tại, chạy chương trình thử và gỡ tác vụ khi kết thúc. Phép thử độ sáng tạm đổi hai điểm phần trăm rồi khôi phục.
 
 ```powershell
 python -m pip install --only-binary=:all: --require-hashes --no-deps --target .deps -r distribution/windows.lock
 python -m py_compile (Get-ChildItem -File *.py,distribution/*.py,tests/*.py).FullName
 node tests/captions.cjs
-foreach ($test in 'updates','idle_card','panel','hub_test','features','air_test','http_test') {
+foreach ($test in 'logon','startup','updates','idle_card','panel','hub_test','features','air_test','http_test') {
     python "tests/$test.py"
     if ($LASTEXITCODE) { throw $test }
 }

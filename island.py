@@ -37,6 +37,7 @@ from extras import Mixer,SleepTimer,ContextMenu,anchor,pin,restore,limit
 from hub import Hub
 from air import draw_weather_icon, aqi_meta
 import wincom
+import autorun
 
 FLAGS=Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.WindowDoesNotAcceptFocus
 QImageReader.setAllocationLimit(16)
@@ -54,13 +55,6 @@ _NO_PEN=Qt.NoPen
 
 def smooth(p):
     p.setRenderHints(_SMOOTH)
-
-def cover(p,art,r,radius):
-    p.save()
-    p.setClipPath(rounded(r,radius),Qt.IntersectClip)
-    s=min(art.width(),art.height())
-    p.drawPixmap(r,art,R((art.width()-s)/2,(art.height()-s)/2,s,s))
-    p.restore()
 
 def draw_meter(p,x,y,t,power,play,idle,ink=None):
     p.setPen(_NO_PEN)
@@ -232,7 +226,6 @@ class Island(Surface):
         self._clock_minute=None
         self.auto_color=self.settings.value("color",True,type=bool)
         self.accent=None
-        self.angle=0
         self.docked=False
         self.floating=self.settings.value("floating",False,type=bool)
         self.press=None
@@ -251,7 +244,6 @@ class Island(Surface):
         self.mixer=None
         self.context_menu=None
         self.sleep=SleepTimer(self)
-        self._track_key=None
         self.captions=self.settings.value("captions",True,type=bool)
         self.reduce=self.settings.value("reduce",False,type=bool) or not animations()
         self.phase=self.power=self.leave_at=self.enter_at=self.notice_end=0
@@ -550,10 +542,6 @@ class Island(Surface):
         self.frame()
 
     def receive(self,track):
-        key=(track.title,track.artist)
-        if self._track_key!=key:
-            self._track_key=key
-            self.angle=0
         if self.track.title!=track.title:
             self.card.title_start=now()
             self.card.drag=None
@@ -653,8 +641,6 @@ class Island(Surface):
             self.old,self.line,self.changed=self.line,value,t
         if not self.reduce:
             self.phase+=dt
-            if self.track.playing:
-                self.angle=(self.angle+dt*42)%360
             lvl=self.sound.level() if self.track.playing else 0
             self.power=max(lvl,self.power*exp(-8*dt))
         need_pill_paint=((not self.reduce) or (t-self.changed<.3) or bool(self.hub.event)
@@ -770,12 +756,6 @@ class Island(Surface):
             p.drawPixmap(0,0,self._hover_pix)
         accent=self.accent or ACCENTS[self.display_theme]
         bar_accent=(QColor(self.accent).darker(140).name() if self.accent else LIGHT_ACCENTS[self.display_theme]) if light else accent
-        if tr.title:
-            vx=74 if w>=230 else (24 if docked else h/2+2)
-            vy=(h/2-1) if docked else h/2
-            vr=min(16,h/2-3)
-            spot(p,vx+2,vy,h*1.05,accent,(.12 if self.accent else .08) if light else (.18 if self.accent else .12))
-            vinyl(p,vx,vy,vr,self.angle,self.art,accent)
         if focused:
             f_col=("#0d8258" if self.hub.focus.end else "#b85d0a") if light else ("#91f1d6" if self.hub.focus.end else "#ffd5a2")
             label(p,R(w-57,0,50,h),self.hub.focus.text(),13,700,f_col,True)
@@ -789,8 +769,10 @@ class Island(Surface):
             draw_meter(p,w-35,h/2-(1 if docked and tr.title else 0),self.phase,self.power,tr.playing,not tr.title,m_ink)
         reading=self.hub.air.reading
         show_air=not tr.title and not focused and now()>=self.notice_end and reading is not None
-        if w>145:
-            left=(98 if w>=230 else (48 if docked else h+7)) if tr.title else ((60 if docked else 53) if focused else ((74 if docked else 58) if show_air else (80 if docked else 62)))
+        if tr.title:
+            left=media_left(w)
+        elif w>145:
+            left=(60 if docked else 53) if focused else ((74 if docked else 58) if show_air else (80 if docked else 62))
         else:
             left=39
         right=w-(60 if focused else 46 if w>103 else 10)
@@ -1014,13 +996,18 @@ class Island(Surface):
         self.card.update()
 
     def is_autorun(self):
-        return start_file().exists()
+        try:
+            return autorun.enabled(ROOT)
+        except Exception:
+            logging.exception("Cannot read Windows startup settings")
+            return False
 
     def set_autorun(self,enabled):
         try:
-            autorun(bool(enabled))
-        except OSError:
-            self.notify("Chưa có lối tắt Kenamic")
+            autorun.configure(ROOT,enabled)
+        except Exception:
+            logging.exception("Cannot change Windows startup settings")
+            self.notify("Không đổi được Mở cùng Windows")
 
     def menu(self,from_tray=False):
         self.card.hide()
@@ -1033,20 +1020,6 @@ def icon_file():
     # Older updaters and existing Windows shortcuts expect the icon at the package root.
     packaged=ROOT/"Kenamic.ico"
     return packaged if packaged.is_file() else ROOT/"assets/Kenamic.ico"
-
-def shortcut_name():
-    return "Kenamic.lnk"
-
-def start_file():
-    return Path(os.environ["APPDATA"])/"Microsoft/Windows/Start Menu/Programs/Startup"/shortcut_name()
-
-def autorun(enabled):
-    file=start_file()
-    if enabled:
-        import shutil
-        shutil.copyfile(ROOT/shortcut_name(),file)
-    else:
-        file.unlink(missing_ok=True)
 
 def main():
     k=ctypes.windll.kernel32
@@ -1067,6 +1040,7 @@ def main():
     bar=Island()
     app.setApplicationName(bar.brand)
     bar.start()
+    QTimer.singleShot(0,lambda: autorun.migrate(ROOT))
     if event:
         show_timer=QTimer(bar)
         show_timer.timeout.connect(lambda: bar.reveal() if k.WaitForSingleObject(event,0)==0 else None)

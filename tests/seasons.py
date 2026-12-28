@@ -10,7 +10,6 @@ b.light=False
 b.phase=3.25
 b.card.amount=1
 b.track=Track("Sắc màu Việt Nam","Kenamic", "", True,72,207,1,now(),b"",True,True,True)
-b.angle=24
 out=layer(940,877,1.25)
 out.fill(QColor("#11141f"))
 p=QPainter(out)

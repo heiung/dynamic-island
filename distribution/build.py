@@ -69,7 +69,7 @@ for path in DEPS.rglob("*"):
         continue
     copy(path,app/".deps"/rel)
 
-for name in ("island.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
+for name in ("island.py","autorun.py","scenes.py","controls.py","media.py","alerts.py","desktop.py","extras.py","updater.py","update_core.py",
              "hardware.py","hub.py","panel_ui.py","air.py","wincom.py","windows_http.py","requirements.txt"):
     copy(ROOT/name,app/name)
 # Older native and ZIP updaters both accept top-level Python resources.

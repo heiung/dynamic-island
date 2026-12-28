@@ -1,5 +1,6 @@
 """Offline, per-user installer. Run using the included interpreter."""
 import sys, shutil, subprocess
+import autorun
 from pathlib import Path
 from PySide6.QtWidgets import (QApplication,QDialog,QVBoxLayout,QLabel,QPushButton,QCheckBox,
                                QMessageBox,QHBoxLayout)
@@ -61,7 +62,7 @@ def install(dest,folders,history,startup,desktop,offline=False):
         raise OSError("Không thể lưu tùy chỉnh.")
     main=dest/"Kenamic.lnk"
     make_shortcut(dest,main)
-    for key,enabled in (("Programs",True),("Startup",startup),("Desktop",desktop)):
+    for key,enabled in (("Programs",True),("Desktop",desktop)):
         folder=folders[key]
         path=folder/"Kenamic.lnk"
         if enabled:
@@ -70,6 +71,7 @@ def install(dest,folders,history,startup,desktop,offline=False):
         elif path.is_file() and shortcut(path).GetWorkingDirectory().casefold()==str(dest).casefold():
             path.unlink()
     register(dest,folders["Programs"])
+    autorun.configure(dest,startup,folders["Startup"]/"Kenamic.lnk")
     return main
 
 class Setup(QDialog):
@@ -122,7 +124,8 @@ class Setup(QDialog):
             box.setChecked(checked)
             layout.addWidget(box)
             return box
-        self.startup=option("Mở Kenamic cùng Windows",True)
+        start_enabled=not (TARGET/"island.py").is_file() or autorun.enabled(TARGET)
+        self.startup=option("Mở Kenamic cùng Windows",start_enabled)
         self.desktop=option("Đặt lối tắt trên màn hình nền",True)
         pref=TARGET/"preferences.ini"
         settings=QSettings(str(pref if pref.exists() else SRC/"defaults.ini"),QSettings.IniFormat)

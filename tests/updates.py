@@ -202,14 +202,14 @@ def test_signed(td):
     core.unpack(body, td/"unpacked-native", native=True)
     assert not (td/"unpacked-native/runtime").exists() and not (td/"unpacked-native/.deps").exists()
     assert not (td/"unpacked-native/licenses/package-files.txt").exists()
-    for name in ("island.py", "update_core.py", "wallpaper_data.py", "air_secret.py", "licenses/windows.lock", "extension/manifest.json"):
+    for name in ("island.py", "autorun.py", "update_core.py", "wallpaper_data.py", "air_secret.py", "licenses/windows.lock", "extension/manifest.json"):
         assert (td/"unpacked-native"/name).is_file(), name
     for name in ("wincom.py", "uninstall.py", "Kenamic.ico", "licenses/package-files.txt", "air_secret.py"):
         assert (td/"unpacked"/name).is_file()
     assert not (td/"unpacked/preferences.ini").exists()
     with zipfile.ZipFile(io.BytesIO(body)) as z:
         names = set(z.namelist())
-        for req in ("Kenamic/island.py", "Kenamic/update_core.py", "Kenamic/updater.py",
+        for req in ("Kenamic/island.py", "Kenamic/autorun.py", "Kenamic/update_core.py", "Kenamic/updater.py",
                     "Kenamic/air.py", "Kenamic/licenses/LICENSE",
                     "Kenamic/wincom.py", "Kenamic/uninstall.py", "Cai-dat-Kenamic.cmd", "Huong-dan-su-dung.txt",
                     "Kenamic/runtime/pythonw.exe", "Kenamic/extension/manifest.json", "Kenamic/Kenamic.ico"):

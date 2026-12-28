@@ -9,6 +9,7 @@ if(!(Test-Path .deps\PySide6)){
 }
 $program = Join-Path $PSScriptRoot 'island.py'
 $shortcutPath = Join-Path $PSScriptRoot 'Kenamic.lnk'
+$fresh = -not (Test-Path -LiteralPath $shortcutPath)
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($shortcutPath)
 $link.TargetPath = $pythonw
@@ -17,7 +18,8 @@ $link.WorkingDirectory = $PSScriptRoot
 $link.IconLocation = (Join-Path $PSScriptRoot 'assets/Kenamic.ico') + ',0'
 $link.Description = 'Kenamic'
 $link.Save()
-foreach($folder in @('Startup','Programs')){
-    Copy-Item -LiteralPath $shortcutPath -Destination ([Environment]::GetFolderPath($folder))
-}
+Copy-Item -LiteralPath $shortcutPath -Destination ([Environment]::GetFolderPath('Programs'))
+$mode = if ($fresh) { '--fresh' } else { '--reinstall' }
+& $python -B (Join-Path $PSScriptRoot 'autorun.py') $mode
+if ($LASTEXITCODE) { Write-Warning 'Could not configure Kenamic in Task Scheduler.' }
 Start-Process -FilePath $pythonw -ArgumentList $link.Arguments -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru | Select-Object Id,ProcessName

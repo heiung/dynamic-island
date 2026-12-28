@@ -17,13 +17,25 @@ app.setQuitOnLastWindowClosed(False)
 if len(sys.argv)==1:
     window=Setup()
     assert window.grab().save(str(source.parent/"test-installer.png"))
-    import shutil
+    import shutil, autorun
     with tempfile.TemporaryDirectory(prefix="Kenamic cài thử ") as td:
         base=Path(td).resolve()
         prefix=base/"Chương trình"/"Programs"/"Kenamic"
         folders={f:base/f for f in ("Programs","Startup","Desktop")}
-        install(prefix,folders,True,True,True)
-        for key in folders:
+        task = autorun.LogonTask(prefix)
+        assert task.find() is None
+        try:
+            install(prefix,folders,True,True,True)
+            assert not (folders["Startup"]/"Kenamic.lnk").exists()
+            assert autorun.enabled(prefix)
+            action=task.find().Definition.Actions.Item(1)
+            assert Path(action.Path).samefile(prefix/"runtime/pythonw.exe")
+            assert action.Arguments == f'-B "{prefix / "island.py"}"'
+            assert Path(action.WorkingDirectory).samefile(prefix)
+        finally:
+            if task.find():
+                autorun.configure(prefix,False,folders["Startup"]/"Kenamic.lnk")
+        for key in ("Programs","Desktop"):
             link=shortcut(folders[key]/"Kenamic.lnk")
             assert Path(link.GetPath(0)).samefile(prefix/"runtime/pythonw.exe")
             assert link.GetArguments() == f'-B "{prefix / "island.py"}"'
@@ -35,7 +47,13 @@ if len(sys.argv)==1:
         (prefix/"keep_me.txt").write_bytes(b"user-data")
         inv_path=prefix/"licenses/package-files.txt"
         inv_path.write_text(inv_path.read_text(encoding="utf8")+"old_module.py\n",encoding="utf8")
-        install(prefix,folders,False,False,False,offline=True)
+        try:
+            autorun.configure(prefix,True,folders["Startup"]/"Kenamic.lnk")
+            install(prefix,folders,False,False,False,offline=True)
+            assert task.find() is None
+        finally:
+            if task.find():
+                autorun.configure(prefix,False,folders["Startup"]/"Kenamic.lnk")
         assert not (prefix/"old_module.py").exists(), "Obsolete program file was not removed on reinstall"
         assert (prefix/"keep_me.txt").read_bytes()==b"user-data", "Personal file was removed on reinstall"
         assert not (folders["Startup"]/"Kenamic.lnk").exists()

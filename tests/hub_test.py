@@ -59,7 +59,7 @@ photo=QMimeData()
 photo.setImageData(QImage(10,10,QImage.Format_RGB32))
 h.history.collect(photo)
 assert isinstance(h.history.items[0][1],QImage)
-h.history.items[0]=(0,"expired")
+h.history.items[0]=(now()-1801,"expired")
 h.history.expire()
 assert len(h.history.items)==19
 h.history.set_enabled(False)

@@ -93,6 +93,7 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 - Bấm nút giữa trên bảng phát nhạc để tạm dừng hoặc phát tiếp. Bấm hoặc kéo thanh thời gian để tua nếu trình phát cho phép. Khi trình phát không hỗ trợ chuyển bài nhưng cho phép tua, hai nút bên cạnh sẽ lùi hoặc tiến 10 giây.
 - Cuộn trên Island để đổi âm lượng đầu ra mặc định của Windows.
 - Bấm chuột phải trên Island hoặc biểu tượng khay hệ thống để mở menu nhanh: **Mở Tiện ích**, **Hòa màu ảnh bìa**, **Hẹn dừng** (`15p` / `30p` / `60p` / `Hủy`), **Về góc trái Taskbar** (chỉ hiện khi đang nổi), các công tắc **Lời & phụ đề**, **Định vị thời tiết**, **Giảm chuyển động**, **Mở cùng Windows**, và thoát.
+- **Mở cùng Windows** tạo tác vụ Kenamic trong Task Scheduler cho tài khoản hiện tại, dùng quyền thông thường. Tác vụ được đặt chạy sau khi đăng nhập 3 giây, kể cả khi dùng pin. Thời gian Island xuất hiện còn tùy vào máy. Tắt công tắc để xóa tác vụ. Khi nâng cấp, Kenamic chuyển lối tắt Startup đang bật sang tác vụ ở lần mở đầu tiên và giữ nguyên nếu bạn đã tắt tự khởi động.
 - Khi chưa phát nhạc, bảng hiện ngày và tên ứng dụng. Nếu có dữ liệu không khí, bấm vào phần thời tiết hoặc AQI để xem chi tiết.
 
 ## Hình nền và điều khiển nhanh
@@ -100,7 +101,7 @@ Kenamic kiểm tra chữ ký ECDSA P-256 của thông tin phát hành và đối
 - Bấm chuột giữa trên Island → **Tổng quan → Hình nền**. Rê chuột để xem thử trên thanh và đầu bảng. Bấm để lưu, nhấn mũi tên quay lại hoặc Esc để về Tổng quan.
 - **Địa danh** gồm Khuê Văn Các, Lăng Chủ tịch Hồ Chí Minh, Cầu Rồng, Chợ Bến Thành và Cột cờ Lũng Cú. **Đời sống** gồm Tết Nguyên Đán, Bia hơi vỉa hè và Banh đũa.
 - **Tự đổi nền mỗi ngày** chuyển lần lượt qua tám nền theo ngày trên máy, kể cả sau khi khởi động lại. Chọn thủ công sẽ đặt lại điểm bắt đầu. Tắt công tắc để giữ nền đang dùng. Khi nâng cấp từ bộ bốn mùa, Kenamic bắt đầu với Khuê Văn Các và tắt tự đổi.
-- Island, bảng nhạc, menu chuột phải, bảng Tiện ích và Bộ trộn đồng bộ theo Taskbar **sáng / tối** của Windows 11. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Đĩa vinyl chỉ hiện trên thanh thu gọn có nhạc. **Giảm chuyển động** dừng hiệu ứng nền và đĩa xoay. Đồng hồ Chợ Bến Thành vẫn hiển thị giờ địa phương.
+- Island, bảng nhạc, menu chuột phải, bảng Tiện ích và Bộ trộn đồng bộ theo Taskbar **sáng / tối** của Windows 11. Mục **Hòa màu ảnh bìa** dùng tông màu ảnh bìa cho vùng điều khiển. Khi phát nhạc hoặc video, Island dành thêm chỗ cho tiêu đề và phụ đề. **Giảm chuyển động** dừng hiệu ứng nền. Đồng hồ Chợ Bến Thành vẫn hiển thị giờ địa phương.
 - **Âm lượng từng ứng dụng** có thanh riêng cho các ứng dụng có phiên âm thanh trên thiết bị mặc định. Các tab cùng trình duyệt dùng chung một thanh. Chọn Làm mới sau khi mở ứng dụng mới.
 - **Hẹn dừng nhạc** tạm dừng phiên phát Windows đang hoạt động sau 15, 30 hoặc 60 phút. Trình phát cần hỗ trợ lệnh tạm dừng của Windows. Chọn Hủy hẹn để bỏ bộ đếm. Thoát ứng dụng cũng hủy hẹn.
 - Giữ chuột trái và kéo viên thuốc đến vị trí bất kỳ, kể cả màn hình khác. Vị trí được lưu theo màn hình. Kéo viên thuốc lại gần góc dưới bên trái Taskbar để tự hút về như ban đầu, hoặc bấm chuột phải → **Về góc trái Taskbar** khi đang ở chế độ nổi. Nếu không thấy viên thuốc, mở menu từ biểu tượng khay hệ thống.
@@ -132,7 +133,7 @@ Tiện ích đọc các trang www.youtube.com, music.youtube.com và open.spotif
 2. Trong Start, mở **Gỡ cài đặt Kenamic** và xác nhận. Bạn cũng có thể mở lối tắt cùng tên trong `%LOCALAPPDATA%\Programs\Kenamic`.
 3. Nếu đã thêm tiện ích phụ đề, hãy gỡ riêng tại `chrome://extensions`.
 
-Trình gỡ xóa tệp ứng dụng và các lối tắt của bản ZIP. Cài đặt và dữ liệu cá nhân ngoài gói được giữ lại. Nếu muốn xóa hết dữ liệu, hãy sao lưu những gì cần giữ rồi xóa thư mục còn lại. Nếu đã cài bằng trình cài đặt Windows đời trước, hãy dùng **Settings → Apps → Installed apps**. Với bản chạy từ mã nguồn, tắt **Mở cùng Windows** trước khi thoát và xóa lối tắt do `install.ps1` tạo.
+Trình gỡ xóa tác vụ đăng nhập, tệp ứng dụng và các lối tắt của bản cài. Cài đặt và dữ liệu cá nhân ngoài gói được giữ lại. Nếu muốn xóa hết dữ liệu, hãy sao lưu những gì cần giữ rồi xóa thư mục còn lại. Nếu đã cài bằng trình cài đặt Windows đời trước, hãy dùng **Settings → Apps → Installed apps**. Với bản chạy từ mã nguồn, tắt **Mở cùng Windows** trước khi thoát và xóa lối tắt do `install.ps1` tạo.
 
 ## Kiểm tra
 
@@ -143,7 +144,7 @@ Trình gỡ xóa tệp ứng dụng và các lối tắt của bản ZIP. Cài �
 - `python tests/windows_live.py --brightness` kiểm tra toàn bộ đường đi từ thao tác kéo trên bảng đến thiết bị Windows. Phép thử tạm đổi độ sáng hai điểm phần trăm và trả về mức ban đầu. Kiểm tra thêm phiên âm thanh, trạng thái micro, pin và theo dõi thư mục tạm.
 - `python tests/panel.py` kiểm tra các nút, danh sách đầu ra và chọn lại liên kết với Clipboard mô phỏng.
 - `python tests/hub_test.py` kiểm tra các sự kiện thiết bị, Pomodoro, lịch sử tạm, tệp tải thử, thao tác với thông báo mô phỏng và độ liền mạch của tám nền.
-- `python tests/features.py` kiểm tra công tắc phụ đề thời gian thực, menu chuột phải Fluent, thao tác kéo, hẹn giờ, bảng âm lượng và đĩa xoay với dữ liệu kiểm thử.
+- `python tests/features.py` kiểm tra công tắc phụ đề thời gian thực, menu chuột phải Fluent, thao tác kéo, hẹn giờ, bảng âm lượng và màu ảnh bìa với dữ liệu kiểm thử.
 - `python tests/seasons.py` dựng ảnh tám nền Việt Nam.
 - `node tests/captions.cjs` kiểm tra cách chọn dòng và tiêu đề dự phòng với dữ liệu mô phỏng.
 - `python tests/check.py` dựng ảnh xem thử, biểu tượng, kiểm tra bố cục trên màn hình chính khi Taskbar hiện.

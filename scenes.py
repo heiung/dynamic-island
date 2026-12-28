@@ -5,14 +5,13 @@ from pathlib import Path
 from typing import NamedTuple
 from functools import lru_cache
 from PySide6.QtCore import QByteArray, Qt, QRectF, QPointF
-from PySide6.QtGui import (QImage,QColor,QConicalGradient,QPainter,QPainterPath,QPen,QLinearGradient,
+from PySide6.QtGui import (QImage,QColor,QPainter,QPainterPath,QPen,QLinearGradient,
                            QRadialGradient,QPolygonF,QPixmap,QFont,QFontMetricsF)
 R,P = QRectF,QPointF
 APP_NAME = "Kenamic"
 _FONT_CACHE = {}
 _ICON_FONT_CACHE = {}
 _FM_CACHE = {}
-_VINYL_CACHE = {}
 
 def clean_name(value):
     text = " ".join(str(value or "").split()).strip()
@@ -181,6 +180,9 @@ def dissolved_panorama(p,w,h,theme,dpr=1.0,base_alpha=.94,scale_h=142,fade_botto
     q.end()
     p.drawPixmap(0,0,art)
 
+def media_left(w):
+    return 70 if w>=230 else 48 if w>145 else 39
+
 def _pill_geometry(theme,h,playing):
     # Reserve a consistent horizontal slot even when the taskbar is taller.
     height=(58 if playing else 51)+max(0,h-38)
@@ -202,7 +204,8 @@ def taskbar_backdrop(p,w,h,theme,dpr=1.0,docked=True,playing=False,light=False):
     q.setRenderHint(QPainter.SmoothPixmapTransform)
     _art(q,theme,target)
     q.setCompositionMode(QPainter.CompositionMode_DestinationIn)
-    q.fillRect(bounds,gradient(48 if playing else 36,0,96 if playing else 73,0,
+    fade = media_left(w)-2 if playing else 73
+    q.fillRect(bounds,gradient(fade*.5 if playing else 36,0,fade,0,
                                color("black"),color("black",.65),color("black",0)))
     q.end()
     p.drawPixmap(0,0,art)
@@ -382,7 +385,8 @@ def live(p,w,h,theme,t,*,panel=False,playing=False,reduce=False):
     else:
         target=_pill_geometry(theme,h,playing)
         # The idle fast path draws effects over the cached text layer.
-        p.setClipRect(R(0,0,min(56,w),h),Qt.IntersectClip)
+        limit=min(56,media_left(w)-2) if playing else 56
+        p.setClipRect(R(0,0,min(w,limit),h),Qt.IntersectClip)
         p.translate(0,target.y())
         p.scale(target.width()/440,target.height()/192)
     if key=="khue-van-cac":
@@ -432,57 +436,3 @@ def tint(p,w,h,accent,light=False):
         p.fillRect(R(0,0,w,h),gradient(w*.28,0,w,0,color(accent,0),color(accent,.30),color(accent,.50)))
         spot(p,w*.69,0,h*1.15,accent,.30)
         p.fillRect(R(0,0,w,h),gradient(0,0,0,h,color("#050819",.09),color("#050819",.32)))
-
-def vinyl(p,x,y,r,angle,art,accent):
-    dev=p.device()
-    dpr=dev.devicePixelRatioF() if dev is not None and hasattr(dev,"devicePixelRatioF") else 1.0
-    vkey=(round(r,1),round(dpr,2))
-    disc=_VINYL_CACHE.get(vkey)
-    if disc is None:
-        pad=3
-        side=round((r+pad)*2*dpr)
-        disc=QPixmap(side,side)
-        disc.setDevicePixelRatio(dpr)
-        disc.fill(Qt.transparent)
-        q=QPainter(disc)
-        q.setRenderHints(QPainter.Antialiasing|QPainter.SmoothPixmapTransform)
-        q.translate(r+pad,r+pad)
-        q.scale(r/50,r/50)
-        oval(q,color("#070313",.35),0,3,51,51)
-        metal=QConicalGradient(P(),0)
-        for i,c in [(0,"#131321"),(.09,"#10101a"),(.17,"#575466"),(.24,"#171729"),(.47,"#070812"),
-                    (.60,"#131323"),(.68,"#5e606c"),(.76,"#11101d"),(1,"#131321")]:
-            metal.setColorAt(i,QColor(c))
-        q.setBrush(metal)
-        q.setPen(QPen(color("white",.48),1.2))
-        q.drawEllipse(P(),50,50)
-        q.setBrush(Qt.NoBrush)
-        for radius in range(31,49,3):
-            q.setPen(QPen(color("white",.17),.8))
-            q.drawEllipse(P(),radius,radius)
-        q.end()
-        if len(_VINYL_CACHE)>=4:
-            _VINYL_CACHE.pop(next(iter(_VINYL_CACHE)))
-        _VINYL_CACHE[vkey]=disc
-    pad=3
-    p.drawPixmap(R(x-r-pad,y-r-pad,(r+pad)*2,(r+pad)*2),disc,R(0,0,disc.width(),disc.height()))
-    p.save()
-    p.translate(x,y)
-    p.scale(r/50,r/50)
-    p.rotate(angle)
-    oval(p,accent,0,0,29,29)
-    if not art.isNull():
-        p.save()
-        mask=QPainterPath()
-        mask.addEllipse(P(),29,29)
-        p.setClipPath(mask,Qt.IntersectClip)
-        size=min(art.width(),art.height())
-        p.drawPixmap(R(-29,-29,58,58),art,R((art.width()-size)/2,(art.height()-size)/2,size,size))
-        p.restore()
-    else:
-        poly(p,color("#ffffee",.84),(-24,-15),(0,-29),(22,-18),(3,-15),(-9,-7))
-        line(p,color("white",.82),2.4,(-13,12),(10,12))
-        line(p,color("white",.82),1.5,(-10,17),(7,17))
-    oval(p,"#161421",0,0,3.6,3.6)
-    oval(p,"#e5decb",0,0,1.8,1.8)
-    p.restore()
